@@ -42,6 +42,24 @@ class Custom extends Model
             'contoh'  => 'Contoh: 70 lembar pecahan 20rb, model kipas',
             'budget'  => ['Rp100rb', 'Rp200rb', 'Rp300rb', 'Rp500rb', 'Lainnya'],
         ],
+        'Bucket Snack' => [
+            'kisaran' => 'sesuai budget',
+            'info'    => 'Rangkaian snack sesuai budget. Tulis snack favorit dan tema di catatan.',
+            'contoh'  => 'Contoh: snack favorit, wrapping pastel',
+            'budget'  => ['Rp100rb', 'Rp200rb', 'Rp300rb', 'Rp500rb', 'Lainnya'],
+        ],
+        'Bucket Thumbelina' => [
+            'kisaran' => 'mulai Rp85rb',
+            'info'    => 'Rangkaian bunga thumbelina sesuai budget, warna dan wrapping bisa dipilih.',
+            'contoh'  => 'Contoh: thumbelina warna pink, wrapping putih',
+            'budget'  => ['Rp100rb', 'Rp200rb', 'Rp300rb', 'Lainnya'],
+        ],
+        'Bucket Satin' => [
+            'kisaran' => 'mulai Rp95rb',
+            'info'    => 'Rangkaian bunga satin buatan tangan, awet dan tidak layu. Warna sesuai permintaan.',
+            'contoh'  => 'Contoh: 9 bunga satin, warna champagne',
+            'budget'  => ['Rp100rb', 'Rp200rb', 'Rp300rb', 'Lainnya'],
+        ],
         'Lainnya' => [
             'kisaran' => 'sesuai budget',
             'info'    => 'Ide sendiri? Ceritakan di catatan dan lampirkan foto referensi.',
