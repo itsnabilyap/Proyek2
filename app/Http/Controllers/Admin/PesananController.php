@@ -4,6 +4,8 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\Pesanan;
+use App\Services\MidtransService;
+use App\Services\NotifWa;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -85,9 +87,33 @@ class PesananController extends Controller
         $pesanan->status_pesanan = $baru;
         $pesanan->save();
 
-        // TODO: kirim notifikasi WhatsApp (kirimi.id) ke pelanggan
+        // WA otomatis ke pelanggan (siap diambil / siap dikirim / dikirim / selesai)
+        app(NotifWa::class)->statusBerubah($pesanan->load('pelanggan'));
 
         return back()->with('success', "Pesanan {$pesanan->kode_pesanan}: " . self::STATUS[$baru][0] . '.');
+    }
+
+    /**
+     * Batalkan pesanan yang belum dibayar (admin). Tagihan Midtrans dimatikan dulu supaya
+     * pelanggan tidak bisa membayar pesanan yang sudah dibatalkan, lalu stok dikembalikan.
+     */
+    public function batalkan(Request $request, Pesanan $pesanan, MidtransService $midtrans): RedirectResponse
+    {
+        if ($request->input('dari') !== $pesanan->status_pesanan || $pesanan->status_pesanan !== 'menunggu_pembayaran') {
+            return back()->with('error', 'Hanya pesanan yang menunggu pembayaran yang bisa dibatalkan di sini.');
+        }
+
+        foreach ($pesanan->pembayaran()->where('status', 'pending')->get() as $tagihan) {
+            if (! $midtrans->batalkanTagihan($tagihan)) {
+                return back()->with('error', 'Tagihan Midtrans belum bisa dibatalkan. Coba lagi beberapa saat lagi.');
+            }
+
+            $tagihan->update(['status' => 'batal']);
+        }
+
+        $pesanan->load('detailPesanan')->batalkan();
+
+        return back()->with('success', "Pesanan {$pesanan->kode_pesanan} dibatalkan dan stoknya dikembalikan.");
     }
 
     public function ekspor(Request $request): StreamedResponse

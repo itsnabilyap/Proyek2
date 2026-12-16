@@ -31,6 +31,26 @@
                 </div>
             @endforeach
 
+            {{-- Pesanan dari request custom: tampilkan permintaan & foto referensi pelanggan untuk florist --}}
+            @if ($c = $pesanan->custom)
+                <div class="mt-3.5 rounded-[14px] border border-line bg-blush-50 p-4">
+                    <p class="mb-2.5 text-[13px] font-bold text-maroon"><i class="bi bi-stars"></i> Dari Request Custom #{{ $c->id }} · {{ $c->jenis_bucket }}</p>
+                    <div class="flex items-start gap-3.5">
+                        @if ($c->foto_referensi_url)
+                            <a href="{{ $c->foto_referensi_url }}" target="_blank" rel="noopener" title="Buka foto ukuran penuh"
+                               class="block w-24 shrink-0 overflow-hidden rounded-xl border border-line bg-white">
+                                <img src="{{ $c->foto_referensi_url }}" alt="Foto referensi dari pelanggan" class="aspect-square w-full object-cover">
+                            </a>
+                        @endif
+                        <dl class="flex flex-1 flex-col gap-1.5 text-[13px]">
+                            @if ($c->tema) <div><dt class="text-muted">Warna &amp; tema</dt><dd class="font-semibold">{{ $c->tema }}</dd></div> @endif
+                            @if ($c->catatan) <div><dt class="text-muted">Catatan pelanggan</dt><dd class="whitespace-pre-line">{{ $c->catatan }}</dd></div> @endif
+                            @unless ($c->foto_referensi_url) <div class="text-muted">Pelanggan tidak mengirim foto referensi.</div> @endunless
+                        </dl>
+                    </div>
+                </div>
+            @endif
+
             <dl class="{{ $daftar }} mt-3.5 mb-0">
                 <div><dt>Subtotal</dt><dd>{{ $rp($pesanan->subtotal) }}</dd></div>
                 <div><dt>Ongkir</dt><dd>{{ $pesanan->ongkir ? $rp($pesanan->ongkir) : 'Gratis' }}</dd></div>
@@ -49,6 +69,13 @@
                 @unless ($pickup)
                     <div><dt>Alamat</dt><dd>{{ $pesanan->alamat }}</dd></div>
                     @if ($pesanan->patokan) <div><dt>Patokan</dt><dd>{{ $pesanan->patokan }}</dd></div> @endif
+                    @if ($pesanan->lat && $pesanan->lng)
+                        <div><dt>Titik antar</dt><dd>
+                            {{ $pesanan->jarak_km ? '± ' . number_format($pesanan->jarak_km, 1, ',', '.') . ' km dari atelier · ' : '' }}
+                            <a href="https://www.google.com/maps/dir/?api=1&destination={{ $pesanan->lat }},{{ $pesanan->lng }}" target="_blank" rel="noopener noreferrer"
+                               class="font-semibold text-maroon hover:underline">Buka rute di Google Maps <i class="bi bi-arrow-up-right"></i></a>
+                        </dd></div>
+                    @endif
                 @endunless
                 @if ($pesanan->catatan_florist) <div><dt>Catatan florist</dt><dd>{{ $pesanan->catatan_florist }}</dd></div> @endif
             </dl>
@@ -71,7 +98,16 @@
                     <p class="text-xs text-muted">Hanya admin yang bisa mengubah status pesanan.</p>
                 @endcan
             @elseif ($pesanan->status_pesanan === 'menunggu_pembayaran')
-                <p class="text-xs text-muted">Status berubah otomatis setelah pelanggan membayar.</p>
+                <p class="mb-3 text-xs text-muted">Status berubah otomatis setelah pelanggan membayar.</p>
+                @can('kelola')
+                    <form method="POST" action="{{ route('admin.pesanan.batalkan', $pesanan) }}"
+                          data-konfirmasi="Batalkan pesanan?" data-nama="{{ $pesanan->kode_pesanan }}"
+                          data-pesan="Tagihan Midtrans ikut dibatalkan dan stok produk dikembalikan." data-tombol="Ya, batalkan" data-jenis="tanya">
+                        @csrf @method('PATCH')
+                        <input type="hidden" name="dari" value="{{ $pesanan->status_pesanan }}">
+                        <button class="btn btn-outline w-full rounded-xl">Batalkan Pesanan</button>
+                    </form>
+                @endcan
             @else
                 <p class="text-xs text-muted">Pesanan sudah {{ strtolower($label) }}.</p>
             @endif

@@ -8,8 +8,10 @@ use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use RuntimeException;
+use Throwable;
 
 class MidtransService
 {
@@ -30,12 +32,16 @@ class MidtransService
     {
         $metode = $pesanan->metode_pembayaran;
 
+        // Baris dibuat dulu (sebelum charge) supaya notifikasi Midtrans yang datang cepat tetap ketemu.
+        // Kedaluwarsa diisi sejak awal: kalau penyimpanan hasil charge gagal, tagihan tetap punya
+        // batas waktu sehingga bisa dibatalkan scheduler (tidak jadi tagihan "yatim" tanpa kedaluwarsa).
         $pembayaran = $pesanan->pembayaran()->create([
             'order_id_midtrans' => $pesanan->kode_pesanan . '-' . Str::upper(Str::random(5)),
             'metode' => $metode,
             'bank' => $metode === 'va' ? 'bca' : null,
             'jumlah' => $pesanan->total_harga,
             'status' => 'pending',
+            'kedaluwarsa_pada' => now()->addDay(),
         ]);
 
         $body = [
@@ -55,7 +61,14 @@ class MidtransService
             ? ['payment_type' => 'qris', 'qris' => ['acquirer' => 'gopay']]
             : ['payment_type' => 'bank_transfer', 'bank_transfer' => ['bank' => 'bca']];
 
-        $res = $this->api()->post('/v2/charge', $body);
+        try {
+            $res = $this->api()->post('/v2/charge', $body);
+        } catch (Throwable $e) {
+            // Koneksi/timeout: hapus baris lagi, jangan tinggalkan tagihan setengah jadi
+            // yang membuat halaman pembayaran pelanggan rusak dan stok terkunci.
+            $pembayaran->delete();
+            throw $e;
+        }
 
         if (! in_array($res->json('status_code'), ['200', '201'], true)) {
             $pembayaran->delete();
@@ -75,28 +88,60 @@ class MidtransService
         return $pembayaran;
     }
 
-    /** Tanya status ke Midtrans lalu terapkan. */
+    /** Tanya status ke Midtrans lalu terapkan. Gagal menghubungi Midtrans diabaikan (fail soft). */
     public function sinkronkan(Pembayaran $pembayaran): void
     {
-        $res = $this->api()->get('/v2/' . $pembayaran->order_id_midtrans . '/status');
+        try {
+            $res = $this->api()->get('/v2/' . $pembayaran->order_id_midtrans . '/status');
+        } catch (Throwable $e) {
+            report($e); // Midtrans tidak bisa dihubungi: status dibiarkan, dicoba lagi lain waktu
+            return;
+        }
 
         if ($res->successful() && $res->json('transaction_status')) {
             $this->terapkanStatus($pembayaran, $res->json());
         }
     }
 
-    public function batalkanTagihan(Pembayaran $pembayaran): void
+    /** Batalkan tagihan di Midtrans. @return bool true kalau Midtrans memastikan tagihan batal. */
+    public function batalkanTagihan(Pembayaran $pembayaran): bool
     {
-        $this->api()->post('/v2/' . $pembayaran->order_id_midtrans . '/cancel');
+        try {
+            $res = $this->api()->post('/v2/' . $pembayaran->order_id_midtrans . '/cancel');
+        } catch (Throwable $e) {
+            report($e);
+
+            return false;
+        }
+
+        // Selain 2xx (mis. 412 "sudah dibayar / tidak bisa dibatalkan") dianggap gagal:
+        // lebih aman tagihan tetap pending daripada ditandai batal padahal masih bisa dibayar.
+        return $res->successful();
     }
 
     /** Satu-satunya tempat status bayar berubah (dipakai webhook + tombol Cek Status). */
     public function terapkanStatus(Pembayaran $pembayaran, array $data): void
     {
-        DB::transaction(function () use ($pembayaran, $data) {
+        $lunas = null; // pesanan yang baru lunas → dikirimi WA setelah transaksi selesai
+
+        DB::transaction(function () use ($pembayaran, $data, &$lunas) {
             $pembayaran = Pembayaran::lockForUpdate()->findOrFail($pembayaran->id);
 
+            $status = $data['transaction_status'] ?? null;
+            $fraud = $data['fraud_status'] ?? 'accept';
+            $settlement = in_array($status, ['settlement', 'capture'], true) && $fraud === 'accept';
+
             if ($pembayaran->status !== 'pending') {
+                // Tagihan sudah final (mis. batal karena ganti metode) tetapi Midtrans bilang lunas.
+                // Uang tetap masuk, jadi catat di log supaya admin bisa menindaklanjuti.
+                if ($settlement) {
+                    Log::warning('Pembayaran lunas untuk tagihan yang sudah final', [
+                        'order_id' => $pembayaran->order_id_midtrans,
+                        'status_tagihan' => $pembayaran->status,
+                        'status_pesanan' => $pembayaran->pesanan?->status_pesanan,
+                    ]);
+                }
+
                 return; // sudah final, notifikasi ulang diabaikan
             }
 
@@ -104,18 +149,21 @@ class MidtransService
                 return; // nominal tidak cocok
             }
 
-            $status = $data['transaction_status'] ?? null;
-            $fraud = $data['fraud_status'] ?? 'accept';
             $pesanan = $pembayaran->pesanan()->with('detailPesanan')->first();
 
-            if (in_array($status, ['settlement', 'capture'], true) && $fraud === 'accept') {
+            if ($settlement) {
                 $pembayaran->update(['status' => 'lunas', 'dibayar_pada' => now()]);
                 $pesanan->update(['status_pesanan' => 'dirangkai']);
+                $lunas = $pesanan;
             } elseif (in_array($status, ['expire', 'cancel', 'deny', 'failure'], true)) {
                 $pembayaran->update(['status' => 'kedaluwarsa']);
                 $pesanan->batalkan();
             }
         });
+
+        if ($lunas) {
+            app(\App\Services\NotifWa::class)->lunas($lunas->load('pelanggan'));
+        }
     }
 
     /** signature_key = sha512(order_id + status_code + gross_amount + server_key) */

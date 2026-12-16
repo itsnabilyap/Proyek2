@@ -2,12 +2,12 @@
 
 namespace App\Http\Controllers;
 
+use App\Support\AturanAkun;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
-use Illuminate\Validation\Rules\Password;
 use Illuminate\View\View;
 
 class AkunController extends Controller
@@ -21,17 +21,19 @@ class AkunController extends Controller
     {
         $user = $request->user();
 
-        $data = $request->validateWithBag('profil', [
-            'name'  => ['required', 'string', 'max:100'],
-            'no_hp' => ['nullable', 'regex:/^8[0-9]{7,12}$/'],        // tanpa 0 / +62 di depan
-            'email' => ['required', 'email', 'max:150', Rule::unique('users', 'email')->ignore($user->id)],
-        ], [
-            'name.required'  => 'Nama wajib diisi.',
-            'no_hp.regex'    => 'Nomor WhatsApp harus diawali 8, contoh: 81234567890.',
-            'email.required' => 'Email wajib diisi.',
-            'email.email'    => 'Format email tidak valid.',
-            'email.unique'   => 'Email sudah dipakai akun lain.',
+        $request->merge([
+            'name'  => AturanAkun::rapikanNama($request->input('name')),
+            'email' => strtolower(trim((string) $request->input('email'))),
         ]);
+
+        $data = $request->validateWithBag('profil', [
+            'name'  => AturanAkun::nama(),
+            'no_hp' => ['nullable', 'regex:/^8[0-9]{7,12}$/'],        // tanpa 0 / +62 di depan
+            'email' => [...AturanAkun::email(), Rule::unique('users', 'email')->ignore($user->id)],
+        ], [
+            'no_hp.regex'    => 'Nomor WhatsApp harus diawali 8, contoh: 81234567890.',
+            'email.unique'   => 'Email sudah dipakai akun lain.',
+        ] + AturanAkun::pesan());
 
         // Disimpan dengan format 08xx, sama seperti di form checkout.
         $data['no_hp'] = $data['no_hp'] ? '0' . $data['no_hp'] : null;
@@ -45,15 +47,13 @@ class AkunController extends Controller
     {
         $request->validateWithBag('password', [
             'password_lama' => ['required', 'current_password'],
-            'password'      => ['required', 'confirmed', Password::min(8)->letters()->numbers()],
+            'password'      => AturanAkun::password(),   // minimal 8, simbol boleh/tidak
         ], [
             'password_lama.required'         => 'Masukkan kata sandi saat ini.',
             'password_lama.current_password' => 'Kata sandi saat ini salah.',
             'password.required'              => 'Kata sandi baru wajib diisi.',
             'password.confirmed'             => 'Konfirmasi kata sandi tidak sama.',
             'password.min'                   => 'Kata sandi baru minimal 8 karakter.',
-            'password.letters'               => 'Kata sandi baru harus mengandung huruf.',
-            'password.numbers'               => 'Kata sandi baru harus mengandung angka.',
         ]);
 
         $request->user()->update(['password' => $request->password]); // di-hash otomatis oleh cast

@@ -8,7 +8,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
-use RuntimeException;
+use Throwable;
 
 class PembayaranController extends Controller
 {
@@ -21,6 +21,20 @@ class PembayaranController extends Controller
         abort_unless($pesanan->user_id === $request->user()->id, 404);
 
         $pembayaran = $pesanan->pembayaran()->where('status', 'pending')->latest('id')->first();
+
+        // Tagihan sisa bug lama: pending tapi tanpa QR/VA (charge gagal di tengah jalan).
+        // Tidak mungkin dibayar pelanggan, jadi buang lalu buat tagihan baru di bawah.
+        // Batasi ke baris yang umurnya > 5 menit supaya tagihan yang baru dibuat tidak ikut terhapus.
+        if ($pembayaran && ! $pembayaran->qr_url && ! $pembayaran->nomor_va
+            && $pembayaran->created_at->lt(now()->subMinutes(5))) {
+            $pembayaran->delete();
+            $pembayaran = null;
+        }
+
+        // Baris lama tanpa batas waktu (sisa bug lama): anggap 24 jam sejak tagihan dibuat.
+        if ($pembayaran && ! $pembayaran->kedaluwarsa_pada) {
+            $pembayaran->forceFill(['kedaluwarsa_pada' => $pembayaran->created_at->copy()->addDay()])->save();
+        }
 
         if ($pembayaran && $pembayaran->kedaluwarsa_pada?->isPast()) {
             $this->midtrans->sinkronkan($pembayaran);
@@ -40,7 +54,7 @@ class PembayaranController extends Controller
         if (! $pembayaran) {
             try {
                 $pembayaran = $this->midtrans->buatTagihan($pesanan);
-            } catch (RuntimeException $e) {
+            } catch (Throwable $e) {
                 report($e);
                 return redirect()->route('home')->with('status', 'Gagal membuat tagihan pembayaran. Coba lagi beberapa saat.');
             }
@@ -79,16 +93,23 @@ class PembayaranController extends Controller
 
         if ($lama = $pesanan->pembayaran()->where('status', 'pending')->latest('id')->first()) {
             $this->midtrans->sinkronkan($lama);
+
             if ($lama->fresh()->status !== 'pending') {
                 return redirect()->route('pembayaran.show', $pesanan);
             }
-            $this->midtrans->batalkanTagihan($lama);
+
+            // Jangan lanjut kalau Midtrans belum memastikan tagihan lama batal:
+            // tagihan yang masih bisa dibayar akan membuat uang masuk tanpa pesanan.
+            if (! $this->midtrans->batalkanTagihan($lama)) {
+                return back()->with('error', 'Tagihan lama belum bisa dibatalkan ke Midtrans. Coba lagi sebentar lagi.');
+            }
+
             $lama->update(['status' => 'batal']);
         }
 
         $pesanan->update(['metode_pembayaran' => $data['metode']]);
 
-        return redirect()->route('pembayaran.berhasil', $pesanan);
+        return redirect()->route('pembayaran.show', $pesanan);
     }
 
     public function berhasil(Request $request, Pesanan $pesanan): View|RedirectResponse

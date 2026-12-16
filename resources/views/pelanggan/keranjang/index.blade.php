@@ -9,12 +9,10 @@
 
 @section('content')
 <section class="wrap pt-11 pb-20">
-    <div class="mb-6 flex items-end justify-between gap-4">
-        <div>
-            <p class="mb-2 text-[11px] font-semibold tracking-[.12em] text-maroon">KERANJANG</p>
-            <h1 class="mt-1 font-serif text-[32px] font-medium sm:text-[42px]">Keranjang <em class="text-maroon">Belanja</em></h1>
-        </div>
-        <a href="{{ route('katalog.index') }}" class="text-sm font-semibold text-maroon hover:underline"><i class="bi bi-chevron-left"></i> Lanjut Belanja</a>
+    {{-- Judul & "Lanjut Belanja" satu baris (di HP judul diperkecil supaya muat) --}}
+    <div class="mb-6 flex items-baseline justify-between gap-3">
+        <h1 class="font-serif text-[26px] font-medium whitespace-nowrap min-[400px]:text-[30px] sm:text-[42px]">Keranjang Belanja</h1>
+        <a href="{{ route('katalog.index') }}" class="shrink-0 text-[13px] font-semibold whitespace-nowrap text-maroon hover:underline sm:text-sm"><i class="bi bi-chevron-left"></i> Lanjut Belanja</a>
     </div>
 
     @if ($items->isEmpty())
@@ -37,7 +35,12 @@
                 </label>
 
                 @foreach ($items as $item)
-                    @php $produk = $item->ukuran->produk; $habis = $produk->stok < 1; @endphp
+                    @php
+                        $produk = $item->ukuran->produk;
+                        if (! $produk) { continue; } // baris keranjang yatim (ukuran sudah dihapus)
+                        $dihapus = $produk->trashed();
+                        $habis = $dihapus || $produk->stok < 1;
+                    @endphp
                     <article class="{{ $kartu }} grid grid-cols-[20px_72px_1fr] items-start gap-x-4 gap-y-3 sm:grid-cols-[20px_104px_1fr_auto] sm:gap-5">
                         {{-- Checkbox ikut form checkout di bawah (atribut form="formCheckout") --}}
                         {{-- Stok habis: tidak bisa dipilih untuk checkout --}}
@@ -58,7 +61,9 @@
                         <div class="flex min-w-0 flex-col gap-2">
                             <div class="flex flex-wrap items-center gap-1.5">
                                 <span class="w-fit rounded-full bg-blush px-2.5 py-0.5 text-[11px] font-semibold text-wine">{{ $produk->kategori->nama_kategori }}</span>
-                                @if ($habis)
+                                @if ($dihapus)
+                                    <span class="w-fit rounded-full bg-danger-soft px-2.5 py-0.5 text-[11px] font-bold text-danger">Tidak dijual lagi</span>
+                                @elseif ($habis)
                                     <span class="w-fit rounded-full bg-danger-soft px-2.5 py-0.5 text-[11px] font-bold text-danger">Stok habis</span>
                                 @endif
                             </div>
@@ -69,11 +74,8 @@
                                 <label for="ukuran-{{ $item->id }}">Ukuran</label>
                                 <select id="ukuran-{{ $item->id }}" name="ukuran_produk_id" onchange="this.form.submit()"
                                         class="h-10 w-full min-w-0 truncate rounded-[10px] border border-line bg-white px-3 text-[13px] font-semibold text-ink focus:border-maroon sm:w-auto focus:ring-4 focus:ring-maroon/15 focus:outline-none">
-                                    @if ($item->harga_bebas)
-                                        <option selected>Harga pilihan · {{ $rupiah($item->harga_bebas) }}</option>
-                                    @endif
                                     @foreach ($produk->ukuran as $u)
-                                        <option value="{{ $u->id }}" @selected(! $item->harga_bebas && $u->id === $item->ukuran_produk_id)>
+                                        <option value="{{ $u->id }}" @selected($u->id === $item->ukuran_produk_id)>
                                             {{ $u->nama_ukuran }} · {{ $rupiah($u->harga) }}
                                         </option>
                                     @endforeach

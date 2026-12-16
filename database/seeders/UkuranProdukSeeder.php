@@ -78,10 +78,8 @@ class UkuranProdukSeeder extends Seeder
             foreach ($ukuranList as [$nama, $label, $harga, $ket, $detail]) {
                 $produk->ukuran()->create([
                     'nama_ukuran' => $nama,
-                    'label' => $label,
                     'harga' => $harga,
                     'keterangan' => $ket,
-                    'detail' => $detail,
                 ]);
             }
 

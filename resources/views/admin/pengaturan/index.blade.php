@@ -2,16 +2,18 @@
 
 @section('title', 'Pengaturan')
 @section('judul', 'Pengaturan')
-@section('subjudul', 'Atur profil toko, akun kamu, dan pengguna dashboard.')
 
 @php
-    $tabs = [
-        'profil'   => ['Profil Toko', 'Logo, nama, alamat, telepon'],
-        'akun'     => ['Akun Saya', 'Nama, username, password'],
-        'pengguna' => ['Kelola Pengguna', 'Akun admin dan owner'],
-    ];
     $saya = auth()->user();
     $bisaKelola = $saya->can('kelola-toko');
+    $tabs = ['akun' => ['Akun Saya', 'Nama, username, password']];
+    if ($bisaKelola) {
+        $tabs = [
+            'profil'   => ['Profil Toko', 'Logo, nama, alamat, telepon'],
+            'akun'     => ['Akun Saya', 'Nama, username, password'],
+            'pengguna' => ['Kelola Pengguna', 'Akun admin dan owner'],
+        ];
+    }
     $inisial = collect(preg_split('/[\s.@]+/', ltrim($toko['nama_toko'], '@')))->filter()->take(2)->map(fn ($k) => mb_substr($k, 0, 1))->implode('');
 
     $bukaUlang = $errors->pengguna->any();
@@ -26,8 +28,11 @@
     $salah  = 'text-xs text-danger';
 @endphp
 
+@section('subjudul', $bisaKelola ? 'Atur profil toko, akun kamu, dan pengguna dashboard.' : 'Atur akun kamu.')
+
 @section('content')
-{{-- ===== TAB ===== --}}
+{{-- ===== TAB (khusus owner; admin langsung ke Akun Saya) ===== --}}
+@if (count($tabs) > 1)
 <nav class="mb-5 grid gap-1.5 rounded-[18px] border border-line bg-white p-1.5 md:grid-cols-3">
     @foreach ($tabs as $kunci => [$label, $ket])
         <a href="{{ route('admin.pengaturan.index', ['tab' => $kunci]) }}" @if ($tab === $kunci) aria-current="page" @endif
@@ -37,9 +42,10 @@
         </a>
     @endforeach
 </nav>
+@endif
 
 {{-- ===================== PROFIL TOKO ===================== --}}
-@if ($tab === 'profil')
+@if ($tab === 'profil' && $bisaKelola)
 <form method="POST" action="{{ $bisaKelola ? route('admin.pengaturan.profil') : '#' }}" enctype="multipart/form-data" class="{{ $kartu }}">
     @csrf @method('PUT')
     <header class="{{ $kepala }}">
@@ -90,7 +96,7 @@
             <label class="isian">
                 <span>Alamat toko</span>
                 <textarea name="alamat" rows="3" class="input">{{ old('alamat', $toko['alamat']) }}</textarea>
-                <small class="text-xs text-muted">Ditampilkan sebagai lokasi pengambilan untuk pesanan ambil di toko.</small>
+                <small class="text-xs text-muted">Dipakai di halaman pelanggan (footer, checkout, pembayaran) dan lokasi pengambilan untuk pesanan ambil di toko.</small>
                 @error('alamat') <small class="{{ $salah }}" data-error>{{ $message }}</small> @enderror
             </label>
         </div>
@@ -164,7 +170,7 @@
 @endif
 
 {{-- ===================== KELOLA PENGGUNA ===================== --}}
-@if ($tab === 'pengguna')
+@if ($tab === 'pengguna' && $bisaKelola)
 <section class="{{ $kartu }}">
     <header class="{{ $kepala }} flex flex-col items-start justify-between gap-4 md:flex-row md:items-center">
         <div>

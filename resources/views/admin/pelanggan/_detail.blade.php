@@ -1,7 +1,7 @@
 @php
     $S = \App\Http\Controllers\Admin\PesananController::STATUS;
     $rp = fn ($n) => 'Rp' . number_format((int) $n, 0, ',', '.');
-    $wa = $pelanggan->no_hp ?: $pelanggan->pesanan->first()?->no_whatsapp;
+    $wa = $pelanggan->no_hp ?: $pelanggan->pesananTerakhir?->no_whatsapp;
     $angkaWa = preg_replace('/\D/', '', (string) $wa);
     if (str_starts_with($angkaWa, '0')) $angkaWa = '62' . substr($angkaWa, 1);
 @endphp

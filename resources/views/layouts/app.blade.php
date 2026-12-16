@@ -77,7 +77,7 @@
     <footer class="flex flex-col items-center justify-between gap-3 border-t border-line-soft bg-blush-300 px-4 py-5 text-center text-[13px] text-muted sm:flex-row sm:flex-wrap sm:px-7 sm:py-6 sm:text-left xl:px-11 xl:py-7">
         <span class="font-serif text-2xl text-ink">@bucket.imy</span>
         <span>Butuh bantuan pesanan?
-            <a href="https://wa.me/6283184710305" target="_blank" rel="noopener noreferrer" class="font-semibold text-maroon hover:underline">Chat admin via WhatsApp</a>
+            <a href="{{ \App\Models\Pengaturan::waLink() }}" target="_blank" rel="noopener noreferrer" class="font-semibold text-maroon hover:underline">Chat admin via WhatsApp</a>
         </span>
         <span>© {{ date('Y') }} @bucket.imy</span>
     </footer>
@@ -89,9 +89,9 @@
             <div class="text-[13px] leading-relaxed text-muted">
                 <h4 class="mb-2.5 text-[15px] font-bold text-ink">Atelier &amp; Jam Buka</h4>
                 <p class="mb-1.5">
-                    <a href="https://www.google.com/maps/search/?api=1&query=Jl.+Tridaya+Barat,+Karanganyar,+Indramayu,+Jawa+Barat+45213"
+                    <a href="{{ \App\Models\Pengaturan::alamatUrl() }}"
                        target="_blank" rel="noopener noreferrer" class="text-maroon hover:underline">
-                        Jl. Tridaya Barat, Karanganyar, Kec. Indramayu, Kabupaten Indramayu, Jawa Barat 45213
+                        {{ \App\Models\Pengaturan::alamat() }}
                     </a>
                 </p>
                 <p>
@@ -104,7 +104,7 @@
                 <h4 class="mb-2.5 text-[15px] font-bold">Kontak &amp; Media Sosial</h4>
                 <p class="mb-1.5"><a href="https://www.instagram.com/bucket.imy/" target="_blank" rel="noopener noreferrer" class="text-maroon hover:underline">Instagram: @bucket.imy</a></p>
                 <p class="mb-1.5"><a href="https://www.tiktok.com/@bucket.imy" target="_blank" rel="noopener noreferrer" class="text-maroon hover:underline">TikTok: @bucket.imy</a></p>
-                <p><a href="https://wa.me/6283184710305" target="_blank" rel="noopener noreferrer" class="text-maroon hover:underline">WhatsApp: +62 895-3258-20465</a></p>
+                <p><a href="{{ \App\Models\Pengaturan::waLink() }}" target="_blank" rel="noopener noreferrer" class="text-maroon hover:underline">WhatsApp: {{ \App\Models\Pengaturan::teleponTampil() }}</a></p>
             </div>
         </div>
 

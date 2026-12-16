@@ -115,36 +115,11 @@
                             <span class="{{ $kotak }}">
                                 <strong class="text-sm">{{ $u->nama_ukuran }}</strong>
                                 @if ($u->keterangan && ! $uang) <span class="mt-0.5 text-xs text-muted">{{ $u->keterangan }}</span> @endif
-                                @if ($u->label) <span class="text-[11px] font-semibold text-wine">{{ $u->label }}</span> @endif
                                 <span class="mt-1.5 text-sm font-extrabold text-maroon">{{ $rupiah($u->harga) }}</span>
                             </span>
                         </label>
                     @endforeach
-
-                    {{-- Bucket Snack: "Harga lain" (ketik sendiri, minimal harga_bebas_min) --}}
-                    @if ($produk->harga_bebas_min)
-                        @php $lain = (bool) old('pakai_harga_lain'); @endphp
-                        <label class="relative block">
-                            <input type="radio" name="ukuran_produk_id" value="{{ $ukuran->first()->id }}" data-lain
-                                   data-nama="Harga pilihan" data-harga="{{ old('harga_lain', $produk->harga_bebas_min) }}" data-ringkas="Harga pilihan"
-                                   @checked($lain) class="peer sr-only">
-                            <span class="{{ $kotak }}">
-                                <strong class="text-sm">Harga lain</strong>
-                                <span class="mt-0.5 text-xs text-muted">min. {{ $rupiah($produk->harga_bebas_min) }}</span>
-                                <span class="mt-1.5 text-sm font-extrabold text-maroon">Ketik sendiri</span>
-                            </span>
-                        </label>
-                    @endif
                 </div>
-                @if ($produk->harga_bebas_min)
-                    <input type="hidden" name="pakai_harga_lain" value="{{ old('pakai_harga_lain') }}" data-pakai-lain>
-                    <label data-kolom-lain class="mt-2.5 flex flex-col gap-1.5 text-[13px] font-semibold" @unless (old('pakai_harga_lain')) hidden @endunless>
-                        Harga yang kamu inginkan (Rp)
-                        <input type="number" name="harga_lain" min="{{ $produk->harga_bebas_min }}" step="1000" value="{{ old('harga_lain', $produk->harga_bebas_min) }}"
-                               class="{{ $isian }} max-w-60" data-harga-lain>
-                    </label>
-                    @error('harga_lain') <span class="field-error">{{ $message }}</span> @enderror
-                @endif
                 @error('ukuran_produk_id') <span class="field-error">{{ $message }}</span> @enderror
                 @if ($tawaran)
                     <p class="mt-2.5 text-[12.5px] text-muted">{{ $tawaran[0] }}
@@ -181,22 +156,17 @@
             {{-- Warna & kartu ucapan --}}
             <h2 class="{{ $judul }}">{{ ++$no }}. {{ $produk->pakaiWarna() ? 'Warna & kartu ucapan' : 'Kartu ucapan' }}</h2>
             @if ($produk->pakaiWarna())
-                <div class="mb-3.5 grid grid-cols-2 gap-3">
-                    <label class="flex flex-col gap-1.5 text-[13px] font-semibold">Warna bunga
-                        <select name="warna_bunga" class="{{ $isian }}">
-                            @foreach (\App\Models\Produk::WARNA_BUNGA as $w) <option @selected(old('warna_bunga') === $w)>{{ $w }}</option> @endforeach
-                        </select>
-                    </label>
-                    <label class="flex flex-col gap-1.5 text-[13px] font-semibold">Warna kertas
-                        <select name="warna_kertas" class="{{ $isian }}">
-                            @foreach (\App\Models\Produk::WARNA_KERTAS as $w) <option @selected(old('warna_kertas') === $w)>{{ $w }}</option> @endforeach
-                        </select>
-                    </label>
-                </div>
+                {{-- Warna bunga & kertas jadi satu isian bebas --}}
+                <label class="mb-3.5 flex flex-col gap-1.5 text-[13px] font-semibold">
+                    <span>Warna bunga &amp; kertas <span class="font-normal text-muted">(opsional)</span></span>
+                    <textarea name="warna" maxlength="100" rows="2" class="field min-h-[68px] bg-white py-2.5 font-normal @error('warna') border-danger @enderror"
+                              placeholder="Contoh: bunga pink pastel, kertas putih susu">{{ old('warna') }}</textarea>
+                    @error('warna') <span class="field-error">{{ $message }}</span> @enderror
+                </label>
             @endif
             <label class="mb-5.5 flex flex-col gap-1.5 text-[13px] font-semibold">
                 <span>{{ $produk->pakaiWarna() ? 'Kartu ucapan' : 'Isi kartu' }} <span class="font-normal text-muted">(opsional)</span></span>
-                <textarea name="kartu_ucapan" maxlength="300" rows="2" class="field bg-white font-normal"
+                <textarea name="kartu_ucapan" maxlength="300" rows="2" class="field min-h-[68px] bg-white py-2.5 font-normal"
                           placeholder="Contoh: Selamat wisuda, Dinda! Bangga sama kamu.">{{ old('kartu_ucapan') }}</textarea>
                 @error('kartu_ucapan') <span class="field-error">{{ $message }}</span> @enderror
             </label>
@@ -214,7 +184,8 @@
                             <button type="button" data-jumlah="1" aria-label="Tambah" class="size-11 text-lg text-wine">+</button>
                         </div>
                         <button type="submit" class="btn btn-primary h-12 min-w-0 flex-1 rounded-full text-sm font-bold whitespace-nowrap sm:text-[15px]">
-                            Tambah ke Keranjang · <span id="totalHarga">{{ $rupiah($pilih->harga) }}</span>
+                            {{-- HP: cukup "Tambah ke Keranjang" (harga total sudah terlihat di atas) --}}
+                            Tambah ke Keranjang<span class="hidden sm:inline"> · <span id="totalHarga">{{ $rupiah($pilih->harga) }}</span></span>
                         </button>
                     </div>
                     @error('jumlah') <span class="field-error">{{ $message }}</span> @enderror
@@ -228,21 +199,21 @@
     {{-- ===== BUKET LAINNYA ===== --}}
     @if ($lainnya->isNotEmpty())
         <section class="mt-16">
-            <div class="flex items-baseline justify-between gap-4">
-                <h2 class="mt-1 mb-5.5 font-serif text-[34px] font-medium">Buket Lainnya</h2>
-                <a href="{{ route('katalog.index') }}" class="text-sm font-semibold text-maroon hover:underline">Lihat semua katalog</a>
+            <div class="mt-1 mb-5.5 flex items-baseline justify-between gap-3">
+                <h2 class="font-serif text-2xl font-medium whitespace-nowrap sm:text-[34px]">Buket Lainnya</h2>
+                <a href="{{ route('katalog.index') }}" class="text-[13px] font-semibold whitespace-nowrap text-maroon hover:underline sm:text-sm">Lihat semua katalog</a>
             </div>
-            <div class="grid gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+            <div class="grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-4 lg:gap-6">
                 @foreach ($lainnya as $p)
-                    <a href="{{ route('katalog.show', $p) }}" class="overflow-hidden rounded-[18px] border border-line-soft bg-white transition hover:-translate-y-[3px] hover:shadow-lift">
+                    <a href="{{ route('katalog.show', $p) }}" class="flex flex-col overflow-hidden rounded-[14px] border border-line-soft bg-white transition hover:-translate-y-[3px] hover:shadow-lift sm:rounded-[18px]">
                         @if ($p->gambar_url)
                             <img src="{{ $p->gambar_url }}" alt="" loading="lazy" class="block aspect-[4/3] w-full object-cover">
                         @else
                             <div class="flex aspect-[4/3] w-full items-center justify-center bg-blush text-[32px] text-rose"><i class="bi bi-flower1"></i></div>
                         @endif
-                        <div class="px-4.5 py-4">
-                            <strong class="block font-serif text-xl font-medium">{{ $p->nama_produk }}</strong>
-                            <small class="text-[13px] text-muted">Mulai dari <b class="text-maroon">{{ $rupiah($p->harga_mulai) }}</b></small>
+                        <div class="flex flex-1 flex-col px-3 py-3 sm:px-4.5 sm:py-4">
+                            <strong class="block font-serif text-[15px] leading-snug font-medium sm:text-xl">{{ $p->nama_produk }}</strong>
+                            <small class="mt-0.5 text-[11px] leading-snug text-muted sm:mt-0 sm:text-[13px]">Mulai dari <b class="text-maroon">{{ $rupiah($p->harga_mulai) }}</b></small>
                         </div>
                     </a>
                 @endforeach
@@ -265,14 +236,6 @@
             const r = form.querySelector('input[name="ukuran_produk_id"]:checked');
             if (!r) return;
 
-            // "Harga lain": tampilkan kolom harga & pakai angka ketikan
-            const pakaiLain = form.querySelector('[data-pakai-lain]');
-            if (pakaiLain) {
-                const lain = r.hasAttribute('data-lain');
-                pakaiLain.value = lain ? '1' : '';
-                form.querySelector('[data-kolom-lain]').hidden = !lain;
-                if (lain) r.dataset.harga = Math.max(0, parseInt(form.querySelector('[data-harga-lain]').value) || 0);
-            }
             const v = form.querySelector('input[name="varian"]:checked');
             const n = Math.min({{ $maks }}, Math.max(1, parseInt(jumlah?.value) || 1));
 

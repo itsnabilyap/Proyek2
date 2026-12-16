@@ -12,23 +12,37 @@ class Pesanan extends Model
 
     protected $fillable = [
         'user_id', 'metode_pengiriman', 'layanan_kurir', 'nama_penerima', 'no_whatsapp',
-        'alamat', 'patokan', 'tanggal', 'slot_waktu', 'catatan_florist',
+        'alamat', 'patokan', 'lat', 'lng', 'jarak_km', 'tanggal', 'slot_waktu', 'catatan_florist',
         'subtotal', 'ongkir', 'total_harga', 'metode_pembayaran', 'status_pesanan',
     ];
 
-    /** Harga kurir ditentukan di sini, bukan dari form. */
+    /**
+     * Tarif kurir toko. Ongkir = dasar (sudah termasuk KM_DASAR km pertama) + per_km x sisa jarak.
+     * Ubah angkanya di sini. Jarak dihitung server dari titik peta di checkout (Geoapify).
+     */
+    public const KM_DASAR = 3;
+
     public const KURIR = [
-        'motor' => ['nama' => 'Kurir Instan Motor', 'ongkir' => 15000,
+        'motor' => ['nama' => 'Kurir Instan Motor', 'dasar' => 10000, 'per_km' => 2000,
                     'ket' => 'Cocok untuk buket ukuran Small sampai Medium. Lebih cepat dan ekonomis.'],
-        'mobil' => ['nama' => 'Kurir Mobil AC (Buket Besar / Premium)', 'ongkir' => 65000,
+        'mobil' => ['nama' => 'Kurir Mobil AC (Buket Besar / Premium)', 'dasar' => 30000, 'per_km' => 3000,
                     'ket' => 'Untuk buket Large, giant bouquet, rangkaian papan, atau pengiriman jarak jauh.'],
     ];
+
+    /** Ongkir untuk jarak tertentu. Sisa km dibulatkan ke atas (sisa 3,2 km dihitung 4 km). */
+    public static function hitungOngkir(string $kurir, float $km): int
+    {
+        $t = self::KURIR[$kurir];
+
+        return $t['dasar'] + (int) ceil(max(0, $km - self::KM_DASAR)) * $t['per_km'];
+    }
 
     public const SLOT = ['09.00 – 11.00 WIB', '11.00 – 13.00 WIB', '13.00 – 15.00 WIB', '15.00 – 17.00 WIB', '17.00 – 19.00 WIB'];
 
     protected function casts(): array
     {
-        return ['tanggal' => 'date', 'subtotal' => 'integer', 'ongkir' => 'integer', 'total_harga' => 'integer'];
+        return ['tanggal' => 'date', 'subtotal' => 'integer', 'ongkir' => 'integer', 'total_harga' => 'integer',
+                'lat' => 'float', 'lng' => 'float', 'jarak_km' => 'float'];
     }
 
     protected static function booted(): void
@@ -88,6 +102,12 @@ class Pesanan extends Model
     public function testimoni(): \Illuminate\Database\Eloquent\Relations\HasOne
     {
         return $this->hasOne(Testimoni::class);
+    }
+
+    /** Request custom asal pesanan ini (kalau pesanan dibuat dari request custom). */
+    public function custom(): \Illuminate\Database\Eloquent\Relations\HasOne
+    {
+        return $this->hasOne(Custom::class);
     }
     
     public function statusLabel(): string

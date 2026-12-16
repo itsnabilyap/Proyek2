@@ -19,7 +19,6 @@
 
 @section('content')
 <section class="bg-sorot px-4 pt-14 pb-9 text-center sm:px-6">
-    <span class="inline-flex items-center gap-1.5 rounded-full bg-blush px-3 py-1 text-[11px] font-bold tracking-[.12em] text-maroon">KATALOG</span>
     <h1 class="mt-4.5 mb-3.5 font-serif text-[34px] leading-tight font-medium md:text-[46px]">Koleksi Buket <em class="text-maroon">@bucket.imy</em></h1>
     <p class="mx-auto max-w-[600px] text-[15px] leading-relaxed text-ink-soft">
         Harga di kartu adalah harga mulai. Pilih ukuran, model, dan isian di halaman produk.
@@ -106,9 +105,9 @@
     {{-- ===== AJAKAN CUSTOM ===== --}}
     <div class="mt-12 flex flex-col gap-5 rounded-[18px] bg-blush-100 px-5.5 py-7 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:px-10 sm:py-9">
         <div>
-            <p class="mb-2 text-[11px] font-bold tracking-[.12em] text-maroon">PUNYA BUDGET SENDIRI?</p>
-            <h2 class="mb-2.5 font-serif text-[26px] font-medium">Bunga besar, uang 50+ lembar, atau coklat request</h2>
-            <p class="max-w-[480px] text-sm leading-relaxed text-ink-soft">Ceritakan budget dan tema kamu. Kami balas via WhatsApp dengan harga final sebelum kamu bayar.</p>
+            <p class="mb-2 text-[11px] font-bold tracking-[.12em] text-maroon">TIDAK MENEMUKAN YANG COCOK?</p>
+            <h2 class="mb-2.5 font-serif text-[26px] font-medium">Requset Bucket Custom</h2>
+            <p class="max-w-[480px] text-sm leading-relaxed text-ink-soft">Kirim foto referensi, warna favorit, dan budget Anda. Kami bantu racikkan.</p>
         </div>
         <a href="{{ route('custom.create') }}" class="btn btn-primary min-h-11 self-start rounded-full px-6 text-sm font-bold sm:self-auto">Request Custom</a>
     </div>

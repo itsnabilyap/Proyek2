@@ -23,6 +23,9 @@ return Application::configure(basePath: dirname(__DIR__))
     // Staff yang masih login tidak bisa membuka halaman pelanggan
     $middleware->appendToGroup('web', \App\Http\Middleware\StaffKeDashboard::class);
 
+    // Hosting tanpa cron (InfinityFree): tugas terjadwal jalan saat website dibuka. Lihat TUGAS_SAAT_DIBUKA.
+    $middleware->appendToGroup('web', \App\Http\Middleware\JalankanTugasOtomatis::class);
+
         $middleware->validateCsrfTokens(except: ['midtrans/notification']);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

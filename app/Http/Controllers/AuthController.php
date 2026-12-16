@@ -3,10 +3,10 @@
 namespace App\Http\Controllers;
 
 use App\Models\User;
+use App\Support\AturanAkun;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Validation\Rules\Password;
 use Illuminate\View\View;
 
 class AuthController extends Controller
@@ -20,25 +20,20 @@ class AuthController extends Controller
 
     public function register(Request $request): RedirectResponse
     {
+        $request->merge([
+            'name'  => AturanAkun::rapikanNama($request->input('name')),
+            'email' => strtolower(trim((string) $request->input('email'))),
+        ]);
+
+        // Aturan nama/username/email/password: lihat App\Support\AturanAkun
         $data = $request->validate([
-            'name'     => ['required', 'string', 'max:100'],
-            'username' => ['required', 'string', 'min:4', 'max:30', 'alpha_dash', 'unique:users,username'],
-            'email'    => ['required', 'email', 'max:150', 'unique:users,email'],
-            'password' => ['required', 'confirmed', Password::min(8)],
+            'name'     => AturanAkun::nama(),
+            'username' => [...AturanAkun::username(), 'unique:users,username'],
+            'email'    => [...AturanAkun::email(), 'unique:users,email'],
+            'password' => AturanAkun::password(),
             'setuju'   => ['accepted'],
-        ], [
-            'name.required'      => 'Nama lengkap wajib diisi.',
-            'username.required'  => 'Username wajib diisi.',
-            'username.min'       => 'Username minimal 4 karakter.',
-            'username.alpha_dash'=> 'Username hanya boleh huruf, angka, - dan _.',
-            'username.unique'    => 'Username sudah dipakai.',
-            'email.required'     => 'Email wajib diisi.',
-            'email.email'        => 'Format email tidak valid.',
-            'email.unique'       => 'Email sudah terdaftar.',
-            'password.required'  => 'Password wajib diisi.',
-            'password.min'       => 'Password minimal 8 karakter.',
-            'password.confirmed' => 'Konfirmasi password tidak sama.',
-            'setuju.accepted'    => 'Kamu harus menyetujui Syarat & Ketentuan.',
+        ], AturanAkun::pesan() + [
+            'setuju.accepted' => 'Kamu harus menyetujui Syarat & Ketentuan.',
         ]);
 
         unset($data['setuju']);

@@ -16,6 +16,9 @@ use Illuminate\View\View;
 class ProdukController extends Controller
 {
     public const BATAS = DashboardController::BATAS_STOK;
+
+    /** Stok yang diisi saat saklar Tersedia dinyalakan lagi dari kondisi habis. */
+    public const STOK_AWAL = 10;
     /** Nama ukuran yang langsung muncul saat tambah produk baru (boleh diubah/dihapus/ditambah). */
     public const UKURAN_AWAL = ['Small', 'Medium', 'Large'];
 
@@ -29,8 +32,8 @@ class ProdukController extends Controller
 
         $ringkas = [
             'semua'    => Produk::count(),
-            'tampil'   => Produk::where('aktif', true)->count(),
-            'sembunyi' => Produk::where('aktif', false)->count(),
+            'tersedia' => Produk::where('stok', '>', 0)->count(),
+            'habis'    => Produk::where('stok', '<', 1)->count(),
             'menipis'  => Produk::where('stok', '<', self::BATAS)->count(),
         ];
 
@@ -39,8 +42,8 @@ class ProdukController extends Controller
         $produk = Produk::with(['kategori', 'ukuran'])
             ->when($r->filled('q'), fn ($q) => $q->where('nama_produk', 'like', '%' . $r->query('q') . '%'))
             ->when($r->filled('kategori'), fn ($q) => $q->where('kategori_id', $r->query('kategori')))
-            ->when($filter === 'tampil', fn ($q) => $q->where('aktif', true))
-            ->when($filter === 'sembunyi', fn ($q) => $q->where('aktif', false))
+            ->when($filter === 'tersedia', fn ($q) => $q->where('stok', '>', 0))
+            ->when($filter === 'habis', fn ($q) => $q->where('stok', '<', 1))
             ->when($filter === 'menipis', fn ($q) => $q->where('stok', '<', self::BATAS))
             ->orderBy('nama_produk')
             ->paginate(10)
@@ -53,7 +56,7 @@ class ProdukController extends Controller
 
     public function create(Request $r): View
     {
-        $produk = new Produk(['aktif' => true, 'stok' => 0]);
+        $produk = new Produk(['stok' => 0]);
     
         return view($r->ajax() ? 'admin.produk._form' : 'admin.produk.create', [
             'produk' => $produk,
@@ -85,12 +88,15 @@ class ProdukController extends Controller
         return redirect()->route('admin.produk.index')->with('success', "Produk {$produk->nama_produk} diperbarui.");
     }
 
+    /** Saklar Tersedia/Habis. Mati → stok 0 (katalog tampil "Stok Habis"). Nyala lagi → stok diisi STOK_AWAL. */
     public function toggle(Produk $produk): RedirectResponse
     {
-        $produk->aktif = ! $produk->aktif;
+        $produk->stok = $produk->stok > 0 ? 0 : self::STOK_AWAL;
         $produk->save();
 
-        return back()->with('success', $produk->nama_produk . ($produk->aktif ? ' ditampilkan di katalog.' : ' disembunyikan dari katalog.'));
+        return back()->with('success', $produk->stok > 0
+            ? "{$produk->nama_produk} tersedia lagi (stok {$produk->stok}). Atur jumlahnya lewat Tambah Stok atau Edit."
+            : "{$produk->nama_produk} ditandai habis.");
     }
 
     public function destroy(Produk $produk): RedirectResponse
@@ -128,7 +134,6 @@ class ProdukController extends Controller
             'ukuran.*.id'         => ['nullable', 'integer'],
             'ukuran.*.nama'       => ['required', 'string', 'max:30', 'distinct:ignore_case'],
             'ukuran.*.harga'      => ['required', 'integer', 'min:1000'],
-            'ukuran.*.label'      => ['nullable', 'string', 'max:30'],
             'ukuran.*.keterangan' => ['nullable', 'string', 'max:150'],
         ], [
             'foto.max'                      => 'Maksimal ' . self::MAKS_FOTO . ' foto per produk.',
@@ -177,7 +182,6 @@ class ProdukController extends Controller
                 'stok'           => $data['stok'],
                 'varian_judul'   => $pilihan ? $data['varian_judul'] : null,
                 'varian_pilihan' => $pilihan ?: null,
-                'aktif'          => $r->boolean('aktif'),
             ])->save();
 
             // Ukuran: baris dengan id = ubah, tanpa id = baru, yang tidak dikirim lagi = dihapus.
@@ -190,7 +194,6 @@ class ProdukController extends Controller
 
                 $ukuran->forceFill([
                     'nama_ukuran' => $u['nama'],
-                    'label'       => $u['label'] ?? null,
                     'harga'       => $u['harga'],
                     'keterangan'  => $u['keterangan'] ?? null,
                 ])->save();

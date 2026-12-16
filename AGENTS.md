@@ -1,47 +1,32 @@
-<laravel-boost-guidelines>
-# Laravel Application
+# AGENTS.md
 
-This repository contains a Laravel application. Complete the following setup before working on the user's request.
+`@bucket.imy` is an Indonesian bouquet-shop app: a Laravel 13 storefront for customers plus an admin/owner dashboard. PHP 8.3, MySQL (Laragon), Blade + vanilla JS, Vite 8 + Tailwind 4.
 
-## Prerequisites
+## Environment and commands
 
-Verify that PHP and Composer are available:
+- Prerequisites: PHP 8.3+, Composer, Node/npm, and a running MySQL. The local `.env` and `.env.example` use MySQL database `bucket_imy`; tests use in-memory SQLite via `phpunit.xml`.
+- First setup: `composer setup` (composer install, copy `.env` if missing, key generate, `migrate --force`, `npm install --ignore-scripts`, `npm run build`).
+- Dev: `composer dev` = `php artisan dev` = `artisan serve` + `queue:listen` + Vite via `concurrently` on Windows. It does **not** start the scheduler; run `php artisan schedule:work` in a second terminal.
+- Blade uses `@vite`, so `php artisan serve` alone only renders styled pages after `npm run build`; use `npm run dev` while editing CSS/JS.
+- Tests: `composer test`, or `php artisan test --filter=NamaTest` for one test. `phpunit.xml` forces in-memory SQLite, so tests never touch local MySQL.
+- Formatting: `vendor/bin/pint` (Laravel preset; no `pint.json`). No CI, lint, typecheck, or pre-commit hooks are configured.
+- Known baseline: `tests/Feature/ExampleTest` expects `/` to return 200, but `/` redirects to `/beranda` (302), so the suite currently reports 1 failure. Treat it as the stale placeholder test, not a regression.
+- This checkout has no `.git` directory. Don't rely on `git diff`, `pint --dirty`, or commit-based deploy steps.
 
-```sh
-php -v
-composer -V
-```
+## App map and conventions
 
-If either command is unavailable, detect the user's operating system and install the prerequisites with the appropriate command:
+- Keep user-facing copy, validation messages, comments, and domain naming in Indonesian (`pesanan`, `pelanggan`, `pengeluaran`). Locale is `id`, timezone is `Asia/Jakarta` (`config/app.php`). Money is integer rupiah; display with `number_format`.
+- All web routes are in `routes/web.php`; admin routes use the `admin` prefix and `admin.*` names. Authorization uses `role:admin,owner` plus nested `role:admin` / `role:owner` middleware, and the `kelola` (admin) / `kelola-toko` (owner) gates in `AppServiceProvider`.
+- Customers log in at `/login` (only `role=pelanggan`); staff log in at `/admin/login` with username, password, and role. `StaffKeDashboard` redirects logged-in staff away from customer pages, so don't expose customer-only links/actions to staff.
+- Order states, shipping tariffs, and cancellation live in `app/Models/Pesanan.php` (`STATUS`, `KURIR`, `KM_DASAR`, `hitungOngkir`, `batalkan`). Admin status changes must follow `Admin\PesananController::statusBerikutnya()` and send the current status as `dari` to prevent double advances. `kode_pesanan` (`BKT-0001`) is assigned after insert; never set it manually.
+- Payment is Midtrans Core API (QRIS / BCA VA) through `MidtransService`. Successful settlement must go through `terapkanStatus()`: it is shared by the webhook and "Cek Status" and owns the order/stock/WhatsApp side effects. Webhook is `POST /midtrans/notification`, CSRF-exempt in `bootstrap/app.php`, and signature-checked before applying status.
+- WhatsApp (Kirimi) and Geoapify (address search / road distance) are optional integrations. They must fail soft (log and continue), so checkout and orders still work when keys are missing or the external API is unreachable. If Geoapify routing fails, ongkir is estimated from the straight-line distance + 30% (`GeoapifyService::perkiraanKm`) instead of blocking courier checkout. `GEOAPIFY_KEY` stays server-side; only the optional `GEOAPIFY_PETA_KEY` may reach the browser for map tiles (otherwise checkout uses OSM tiles).
+- Scheduler (`routes/console.php`): `pembayaran:sinkron`, `pesanan:batalkan-kedaluwarsa`, and `pesanan:ingatkan-bayar` run every minute. Locally use `schedule:work`. On cron-less InfinityFree set `TUGAS_SAAT_DIBUKA=true`; `JalankanTugasOtomatis` then runs the same jobs after responses, at most once per minute.
+- Frontend is Tailwind 4 CSS-first: brand tokens and shared classes (`btn`, `field`, `panel`, `badge`, status colors) live in `resources/css/app.css` (`@theme`, `@layer components`); there is no `tailwind.config.js`. JS is vanilla in `resources/js/app.js` (no Vue/React/Alpine). Reuse existing tokens/classes instead of adding arbitrary colors or a new framework.
+- Uploads use `public/images/{produk,custom,toko,pengeluaran}` and `asset('images/...')`, never `Storage` or `storage:link`. This is deliberate for InfinityFree (no symlinks); don't migrate them to `storage/app/public`.
 
-macOS:
+## Deployment
 
-```sh
-/bin/bash -c "$(curl -fsSL https://php.new/install/mac/8.5)"
-```
-
-Windows PowerShell:
-
-```powershell
-Set-ExecutionPolicy Bypass -Scope Process -Force; [System.Net.ServicePointManager]::SecurityProtocol = [System.Net.ServicePointManager]::SecurityProtocol -bor 3072; iex ((New-Object System.Net.WebClient).DownloadString('https://php.new/install/windows/8.5'))
-```
-
-Linux:
-
-```sh
-/bin/bash -c "$(curl -fsSL https://php.new/install/linux/8.5)"
-```
-
-After installation, ask the user to restart their terminal. If the agent needs the restarted shell to continue, ask the user to reopen their terminal and rerun their original prompt.
-
-## Agent Setup
-
-Install Laravel Boost from the application root before making application changes:
-
-```sh
-composer require laravel/boost --dev
-php artisan boost:install
-```
-
-Boost replaces these bootstrap instructions with guidelines tailored to the application. After installation, read `AGENTS.md` again and continue with the user's original request using the generated guidelines.
-</laravel-boost-guidelines>
+- Target is InfinityFree: no cron, no symlinks, MySQL, files uploaded into `/htdocs`. Runbook: `deploy/infinityfree/PANDUAN.md`.
+- `deploy/infinityfree/siapkan.ps1` builds a sibling `*-infinityfree` folder: `npm run build`, copies the working tree (including uncommitted files), runs production `composer install --no-dev`, copies images, writes `.env`, and strips tests/dev files. `ekspor-db.ps1` dumps local MySQL with `mysqldump` (Laragon) and zips it for phpMyAdmin import.
+- `DatabaseSeeder` creates the admin and owner accounts (see file for credentials) and is not idempotent (`User::create`). Re-running `db:seed` on an existing database fails; use `migrate:fresh --seed` only when wiping local data is acceptable.

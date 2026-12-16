@@ -1,0 +1,15 @@
+Options -Indexes
+
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+
+    # File tersembunyi (.env, .git, dll) tidak boleh dibuka dari browser
+    RewriteRule (^|/)\.(?!well-known) - [F,L]
+
+    # Pengganti "php artisan storage:link" (InfinityFree tidak mendukung symlink)
+    RewriteRule ^storage/(.*)$ storage/app/public/$1 [END]
+
+    # Selain itu semua masuk ke folder public (Laravel)
+    RewriteCond %{REQUEST_URI} !^/public/
+    RewriteRule ^(.*)$ public/$1 [L]
+</IfModule>

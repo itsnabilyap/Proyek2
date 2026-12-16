@@ -34,6 +34,12 @@ class User extends Authenticatable
         ];
     }
 
+    /** Email lupa kata sandi versi @bucket.imy (bahasa Indonesia). */
+    public function sendPasswordResetNotification($token): void
+    {
+        $this->notify(new \App\Notifications\ResetPasswordNotification($token));
+    }
+
     public function isPelanggan(): bool
     {
         return $this->role === 'pelanggan';
@@ -50,9 +56,15 @@ class User extends Authenticatable
         return in_array($this->role, ['admin', 'owner'], true);
     }
 
-    public function Custom(): \Illuminate\Database\Eloquent\Relations\HasMany
+    public function custom(): \Illuminate\Database\Eloquent\Relations\HasMany
     {
-    return $this->hasMany(Custom::class);
+        return $this->hasMany(Custom::class);
+    }
+
+    /** Pesanan terbaru (nomor WA cadangan di daftar pelanggan admin). */
+    public function pesananTerakhir(): \Illuminate\Database\Eloquent\Relations\HasOne
+    {
+        return $this->hasOne(Pesanan::class)->latestOfMany();
     }
 
     public function keranjang(): \Illuminate\Database\Eloquent\Relations\HasMany

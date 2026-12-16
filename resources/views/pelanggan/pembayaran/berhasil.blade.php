@@ -3,7 +3,7 @@
     $pickup = $pesanan->metode_pengiriman === 'pickup';
     $metode = $pembayaran->metode === 'qris' ? 'QRIS' : 'BCA VA';
     $kurir = \App\Models\Pesanan::KURIR[$pesanan->layanan_kurir] ?? null;
-    $wa = 'https://wa.me/6283184710305?text=' . urlencode("Halo @bucket.imy, saya mau tanya soal pesanan {$pesanan->kode_pesanan}.");
+    $wa = \App\Models\Pengaturan::waLink("Halo @bucket.imy, saya mau tanya soal pesanan {$pesanan->kode_pesanan}.");
 @endphp
 <!DOCTYPE html>
 <html lang="id">
@@ -25,7 +25,7 @@
     <span class="mx-auto mb-3 flex size-16 items-center justify-center rounded-full bg-ok-soft text-[28px] text-ok ring-8 ring-[#F1F8F3]"><i class="bi bi-check-lg"></i></span>
 
     <p class="text-[13px] text-ink-soft">
-        Lunas via {{ $metode }} <span class="mx-1.5 text-line">•</span> {{ $pembayaran->dibayar_pada->translatedFormat('j M Y, H.i') }} WIB
+        Lunas via {{ $metode }} <span class="mx-1.5 text-line">•</span> {{ $pembayaran->dibayar_pada?->translatedFormat('j M Y, H.i') ?? '-' }} WIB
     </p>
     <h1 id="judulSukses" class="mt-1.5 mb-2 font-serif text-[32px] font-medium">Pembayaran <em class="text-maroon">Berhasil!</em></h1>
     <p class="mx-auto mb-4.5 max-w-[360px] text-sm leading-relaxed text-muted">Terima kasih, pembayaranmu telah kami terima. Buket spesialmu siap diproses oleh florist kami.</p>
@@ -68,7 +68,7 @@
             @if ($pickup)
                 <strong class="text-[13.5px]">Metode: Ambil Sendiri di Atelier (Pick Up)</strong>
                 <p class="my-1 text-[12.5px] text-ink-soft">Waktu Pengambilan: <b>{{ $pesanan->tanggal->translatedFormat('l, j M Y') }} · {{ $pesanan->slot_waktu }}</b></p>
-                <small class="text-xs text-muted">Lokasi: Jl. Tridaya Barat, Karanganyar, Indramayu</small>
+                <small class="text-xs text-muted">Lokasi: {{ \App\Models\Pengaturan::alamat() }}</small>
             @else
                 <strong class="text-[13.5px]">Metode: {{ $kurir['nama'] ?? 'Kurir Pengiriman' }}</strong>
                 <p class="my-1 text-[12.5px] text-ink-soft">Waktu Pengantaran: <b>{{ $pesanan->tanggal->translatedFormat('l, j M Y') }} · {{ $pesanan->slot_waktu }}</b></p>

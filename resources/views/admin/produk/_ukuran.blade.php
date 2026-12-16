@@ -19,10 +19,6 @@
             @error("ukuran.$i.harga") <small class="{{ $salah }}">{{ $message }}</small> @enderror
         </label>
     </div>
-    <label class="isian">
-        <span>Label <span class="font-normal text-muted">(opsional)</span></span>
-        <input type="text" name="ukuran[{{ $i }}][label]" value="{{ $u['label'] ?? '' }}" placeholder="Paling laris" class="input">
-    </label>
     <label class="isian mb-0">
         <span>Keterangan</span>
         <input type="text" name="ukuran[{{ $i }}][keterangan]" value="{{ $u['keterangan'] ?? '' }}" placeholder="6 tangkai" class="input">

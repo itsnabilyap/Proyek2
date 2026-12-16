@@ -2,7 +2,6 @@
 
 @section('title', 'Laporan')
 @section('judul', 'Laporan')
-@section('subjudul', 'Periode ' . $dari->translatedFormat('j M Y') . ($dari->isSameDay($sampai) ? '' : ' – ' . $sampai->translatedFormat('j M Y')))
 
 @php
     $L = \App\Http\Controllers\Admin\LaporanController::class;
@@ -31,69 +30,58 @@
 @endsection
 
 @section('content')
-{{-- ===== GAYA CETAK (A4) ===== --}}
-<style>
-    @media print {
-        @page { size: A4 portrait; margin: 12mm 12mm 14mm; }
-        html, body { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
-        main { padding: 0 !important; }
-        .kartu { border-radius: 12px; padding: 14px 16px !important; box-shadow: none; break-inside: avoid; }
-        [data-cetak-angka] > div { padding: 12px 14px; border-radius: 12px; gap: 4px; break-inside: avoid; }
-        [data-cetak-angka] strong { font-size: 20px !important; }
-        [data-cetak-angka] span, [data-cetak-angka] small { font-size: 10.5px !important; }
-        .tabel { min-width: 0; font-size: 10.5px; }
-        .tabel th, .tabel td { padding: 6px 8px !important; }
-        .tabel thead { display: table-header-group; }   /* judul kolom diulang tiap halaman */
-        .tabel tr { break-inside: avoid; }
-        .badge { padding: 2px 8px; font-size: 10px; }
-        .tabel td:nth-child(2) { white-space: nowrap; }
-    }
-</style>
-
-{{-- ===== PERIODE ===== --}}
-<div class="mb-5.5 flex flex-col items-start gap-2 print:hidden">
-    <button type="button" onclick="document.getElementById('modal-periode').showModal()"
-            class="btn btn-outline min-h-10 rounded-xl bg-white text-[13px]">
+<div class="print:hidden">
+{{-- ===== PERIODE: tombol + panel melayang di bawahnya ===== --}}
+@php
+    $hariIni = today();
+    // Pilih cepat: isi tanggal di panel (dihitung di sini supaya sama dengan server)
+    $cepat = [
+        '7hari'      => [$hariIni->copy()->subDays(6), $hariIni],
+        '30hari'     => [$hariIni->copy()->subDays(29), $hariIni],
+        'bulan_ini'  => [$hariIni->copy()->startOfMonth(), $hariIni],
+        'bulan_lalu' => [$hariIni->copy()->subMonthNoOverflow()->startOfMonth(), $hariIni->copy()->subMonthNoOverflow()->endOfMonth()],
+        'tahun_ini'  => [$hariIni->copy()->startOfYear(), $hariIni],
+    ];
+@endphp
+<div class="relative mb-5.5 flex flex-col items-start gap-2 print:hidden" data-filter-periode>
+    <button type="button" id="tombolPeriode" aria-expanded="false" aria-controls="panelPeriode"
+            class="btn btn-outline min-h-10 rounded-xl bg-white text-[13px] aria-expanded:border-maroon">
         <i class="bi bi-calendar3 text-maroon"></i> Filter periode
     </button>
     <p class="text-xs text-muted">
         Periode: <b class="text-ink">{{ $dari->translatedFormat('j F Y') }}{{ $dari->isSameDay($sampai) ? '' : ' - ' . $sampai->translatedFormat('j F Y') }}</b>
         @if ($periode !== 'custom') <span>({{ $L::PERIODE[$periode] ?? '' }})</span> @endif
     </p>
-</div>
 
-<x-admin.modal id="modal-periode" judul="Filter Periode" class="w-[min(440px,calc(100%-32px))]">
-    <div class="p-4 sm:p-6">
-        <p class="mb-2.5 text-[13px] font-semibold">Pilih cepat</p>
-        <div class="mb-5 flex flex-wrap gap-2">
-            @foreach ($L::PERIODE as $kunci => $label)
-                <a href="{{ route('admin.laporan.index', ['periode' => $kunci]) }}" @if ($periode === $kunci) aria-current="page" @endif
-                   class="rounded-full border border-line px-3.5 py-2 text-[13px] font-semibold hover:border-maroon aria-[current=page]:border-maroon aria-[current=page]:bg-maroon aria-[current=page]:text-white">{{ $label }}</a>
+    <form method="GET" action="{{ route('admin.laporan.index') }}" id="panelPeriode" hidden
+          class="absolute top-12 left-0 z-40 flex w-[min(400px,calc(100vw-24px))] flex-col gap-4 rounded-2xl border border-line bg-white p-5 shadow-pop">
+        <input type="hidden" name="periode" value="{{ $periode !== 'custom' ? $periode : '' }}" data-preset>
+
+        <label class="flex flex-col gap-1.5 text-[13px]">
+            <span class="text-muted">Dari tanggal</span>
+            <input id="dari" type="date" name="dari" value="{{ $dari->toDateString() }}" max="{{ $hariIni->toDateString() }}" required
+                   class="h-11 rounded-xl border border-line px-3.5 text-sm focus:border-maroon focus:outline-none">
+        </label>
+        <label class="flex flex-col gap-1.5 text-[13px]">
+            <span class="text-muted">Sampai tanggal</span>
+            <input id="sampai" type="date" name="sampai" value="{{ $sampai->toDateString() }}" min="{{ $dari->toDateString() }}" max="{{ $hariIni->toDateString() }}" required
+                   class="h-11 rounded-xl border border-line px-3.5 text-sm focus:border-maroon focus:outline-none">
+        </label>
+
+        <div class="flex flex-wrap gap-2">
+            @foreach ($cepat as $kunci => [$d, $s])
+                <button type="button" data-cepat="{{ $kunci }}" data-dari="{{ $d->toDateString() }}" data-sampai="{{ $s->toDateString() }}"
+                        aria-pressed="{{ $periode === $kunci ? 'true' : 'false' }}"
+                        class="rounded-full bg-blush-50 px-3.5 py-1.5 text-[13px] font-semibold text-ink-soft transition-colors hover:bg-blush aria-pressed:bg-maroon aria-pressed:text-white">{{ $L::PERIODE[$kunci] }}</button>
             @endforeach
         </div>
 
-        <form method="GET" action="{{ route('admin.laporan.index') }}">
-            <p class="mb-2.5 text-[13px] font-semibold">Atau pilih tanggal</p>
-            <div class="grid grid-cols-2 gap-3 text-[13px]">
-                <label class="flex flex-col gap-1.5">
-                    <span class="text-muted">Dari tanggal</span>
-                    <input id="dari" type="date" name="dari" value="{{ $dari->toDateString() }}" max="{{ today()->toDateString() }}" required
-                           onchange="document.getElementById('sampai').min = this.value"
-                           class="h-10 rounded-xl border border-line px-3 focus:border-maroon focus:outline-none">
-                </label>
-                <label class="flex flex-col gap-1.5">
-                    <span class="text-muted">Sampai tanggal</span>
-                    <input id="sampai" type="date" name="sampai" value="{{ $sampai->toDateString() }}" min="{{ $dari->toDateString() }}" max="{{ today()->toDateString() }}" required
-                           class="h-10 rounded-xl border border-line px-3 focus:border-maroon focus:outline-none">
-                </label>
-            </div>
-            <div class="mt-5 flex justify-end gap-2">
-                <button type="button" onclick="this.closest('dialog').close()" class="btn btn-outline rounded-xl">Batal</button>
-                <button type="submit" class="btn btn-primary rounded-xl">Terapkan</button>
-            </div>
-        </form>
-    </div>
-</x-admin.modal>
+        <div class="grid grid-cols-2 gap-2.5">
+            <a href="{{ route('admin.laporan.index') }}" class="btn btn-outline justify-center rounded-xl">Reset</a>
+            <button type="submit" class="btn btn-primary justify-center rounded-xl">Terapkan</button>
+        </div>
+    </form>
+</div>
 @error('sampai') <div class="mb-5 rounded-xl bg-danger-soft px-4 py-3 text-sm text-danger">{{ $message }}</div> @enderror
 
 {{-- ===== KOP SAAT DICETAK ===== --}}
@@ -113,6 +101,11 @@
      ============================================================= --}}
 <div data-cetak-angka class="mb-5.5 grid gap-4 sm:grid-cols-2 xl:grid-cols-4 print:mb-4 print:grid-cols-4 print:gap-2.5">
     <div class="{{ $angka }}">
+        <span class="text-[13px] text-muted">Total transaksi</span>
+        <strong class="text-[34px] leading-none font-extrabold">{{ $ringkas['pesanan'] }}</strong>
+        <small class="text-xs text-muted">{{ $ringkas['batal'] }} pesanan dibatalkan</small>
+    </div>
+    <div class="{{ $angka }}">
         <span class="text-[13px] text-muted">Pendapatan toko</span>
         <strong class="text-[28px] leading-none font-extrabold text-maroon">{{ $rp($ringkas['pendapatan']) }}</strong>
         @if (! is_null($ringkas['perubahan']))
@@ -125,121 +118,45 @@
         @endif
     </div>
     <div class="{{ $angka }}">
-        <span class="text-[13px] text-muted">Pesanan lunas</span>
-        <strong class="text-[34px] leading-none font-extrabold">{{ $ringkas['pesanan'] }}</strong>
-        <small class="text-xs text-muted">{{ $ringkas['batal'] }} pesanan dibatalkan</small>
+        <span class="text-[13px] text-muted">Pengeluaran toko</span>
+        <strong class="text-[28px] leading-none font-extrabold" style="color: #2563EB">{{ $rp($ringkas['pengeluaran']) }}</strong>
+        <small class="text-xs text-muted">{{ $ringkas['catatan'] }} catatan pengeluaran</small>
     </div>
     <div class="{{ $angka }}">
-        <span class="text-[13px] text-muted">Buket terjual</span>
-        <strong class="text-[34px] leading-none font-extrabold">{{ $ringkas['buket'] }}</strong>
-        <small class="text-xs text-muted">dari semua pesanan lunas</small>
-    </div>
-    <div class="{{ $angka }}">
-        <span class="text-[13px] text-muted">Rata-rata per pesanan</span>
-        <strong class="text-[28px] leading-none font-extrabold">{{ $rp($ringkas['rata']) }}</strong>
-        <small class="text-xs text-muted">pendapatan ÷ pesanan lunas</small>
+        <span class="text-[13px] text-muted">Laba bersih</span>
+        <strong @class(['text-[28px] leading-none font-extrabold', 'text-ok' => $ringkas['laba'] >= 0, 'text-danger' => $ringkas['laba'] < 0])>{{ $ringkas['laba'] < 0 ? '-' : '' }}{{ $rp(abs($ringkas['laba'])) }}</strong>
+        <small class="text-xs text-muted">pendapatan − pengeluaran</small>
     </div>
 </div>
 
-{{-- ===== GRAFIK PENDAPATAN (garis) ===== --}}
+{{-- ===== GRAFIK: tab Perbandingan / Pendapatan / Pengeluaran ===== --}}
 @php
-    $nilai = $grafik->pluck('nilai')->all();
-    $n = count($nilai);
-    $maks = max(1, max($nilai ?: [0]));
-
-    // Sumbu Y: 4 jarak dengan angka bulat (1, 2, 2.5 atau 5 × 10^k)
-    $kasar = $maks / 4;
-    $pangkat = 10 ** floor(log10($kasar));
-    $step = collect([1, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10])->map(fn ($k) => $k * $pangkat)->first(fn ($v) => $v >= $kasar);
-    $atas = $step * 4;
-    $garisY = range(4, 0, -1); // 4 = paling atas
-
-    // Titik di ruang 0–1000 (x) × 0–100 (y). x di tengah tiap kolom supaya sejajar label.
-    $titik = collect($nilai)->map(fn ($v, $i) => [($i + 0.5) / $n * 1000, 100 - $v / $atas * 100])->all();
-
-    // Kurva halus monotone (tidak pernah turun di bawah 0 atau melewati puncak data)
-    $kurva = function (array $p) {
-        $k = count($p);
-        if ($k < 2) return $k ? "M{$p[0][0]},{$p[0][1]}" : '';
-        $d = []; $m = [];
-        for ($i = 0; $i < $k - 1; $i++) $d[$i] = ($p[$i + 1][1] - $p[$i][1]) / ($p[$i + 1][0] - $p[$i][0]);
-        $m[0] = $d[0]; $m[$k - 1] = $d[$k - 2];
-        // Kemiringan tiap titik = rata-rata harmonik; 0 kalau naik-turun berganti (puncak/lembah tetap datar)
-        for ($i = 1; $i < $k - 1; $i++) $m[$i] = $d[$i - 1] * $d[$i] <= 0 ? 0 : 2 / (1 / $d[$i - 1] + 1 / $d[$i]);
-        $s = sprintf('M%.2f,%.2f', $p[0][0], $p[0][1]);
-        for ($i = 0; $i < $k - 1; $i++) {
-            $h = ($p[$i + 1][0] - $p[$i][0]) / 3;
-            $s .= sprintf(' C%.2f,%.2f %.2f,%.2f %.2f,%.2f',
-                $p[$i][0] + $h, $p[$i][1] + $m[$i] * $h,
-                $p[$i + 1][0] - $h, $p[$i + 1][1] - $m[$i + 1] * $h,
-                $p[$i + 1][0], $p[$i + 1][1]);
-        }
-        return $s;
-    };
-    $garis = $kurva($titik);
-    $area = $n ? $garis . sprintf(' L%.2f,100 L%.2f,100 Z', end($titik)[0], $titik[0][0]) : '';
-
-    $tiapLabel = max(1, (int) ceil($n / 8)); // ±8 label sumbu X
+    $merah = 'var(--color-maroon)';
+    $biru = '#2563EB';
+    $nilaiMasuk = $grafik->pluck('nilai')->all();
+    $nilaiKeluar = $grafik->pluck('keluar')->all();
+    $per = $perBulan ? 'per Bulan' : 'Harian';
+    $tab = ['banding' => 'Perbandingan', 'masuk' => 'Pendapatan', 'keluar' => 'Pengeluaran'];
 @endphp
-<section class="kartu mb-5.5 break-inside-avoid print:mb-4">
-    <div class="mb-5 flex flex-wrap items-baseline justify-between gap-2">
-        <h2 class="{{ $judul }}">Pendapatan {{ $perBulan ? 'per Bulan' : 'Harian' }}</h2>
-        <small class="text-xs text-muted">Hanya pesanan lunas<span class="print:hidden">. Arahkan kursor ke grafik untuk detail</span>.</small>
-    </div>
+<div class="mb-3 flex flex-wrap gap-2 print:hidden" data-tab-grafik>
+    @foreach ($tab as $kunci => $nama)
+        <button type="button" data-tab="{{ $kunci }}" aria-pressed="{{ $loop->first ? 'true' : 'false' }}"
+                class="rounded-xl border border-line bg-white px-4 py-2 text-[13px] font-semibold text-ink-soft transition-colors hover:bg-blush-50 aria-pressed:border-maroon aria-pressed:bg-maroon aria-pressed:text-white">{{ $nama }}</button>
+    @endforeach
+</div>
 
-    <div class="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3">
-        {{-- Sumbu Y --}}
-        <div class="relative h-60 print:h-40 text-right text-[11px] text-muted tabular-nums">
-            @foreach ($garisY as $j)
-                <span class="absolute right-0 -translate-y-1/2 whitespace-nowrap" style="top: {{ 100 - $j * 25 }}%">{{ $rpRingkas($step * $j) }}</span>
-            @endforeach
-            <span class="invisible">{{ $rpRingkas($atas) }}</span>
-        </div>
-
-        {{-- Area plot --}}
-        <div class="relative h-60 print:h-40">
-            {{-- Garis bantu horizontal (dasar = garis padat) --}}
-            @foreach ($garisY as $j)
-                <div @class(['pointer-events-none absolute inset-x-0 border-t', 'border-line' => $j === 0, 'border-dashed border-line-soft' => $j > 0]) style="top: {{ 100 - $j * 25 }}%"></div>
-            @endforeach
-
-            {{-- Garis + area --}}
-            <svg viewBox="0 0 1000 100" preserveAspectRatio="none" class="absolute inset-0 size-full overflow-visible" aria-hidden="true">
-                <path d="{{ $area }}" fill="var(--color-maroon)" fill-opacity="0.08"/>
-                <path d="{{ $garis }}" fill="none" stroke="var(--color-maroon)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/>
-            </svg>
-
-            {{-- Kolom hover: garis vertikal + titik + tooltip --}}
-            <div class="absolute inset-0 flex">
-                @foreach ($grafik as $i => $g)
-                    @php $y = $titik[$i][1]; @endphp
-                    <div class="group relative h-full flex-1 outline-none" tabindex="0" aria-label="{{ $g['lengkap'] }}: {{ $rp($g['nilai']) }}">
-                        <div class="pointer-events-none absolute inset-y-0 left-1/2 hidden border-l border-dashed border-maroon/40 group-hover:block group-focus:block"></div>
-                        {{-- Lebih dari 31 titik: titik disembunyikan, muncul saat disorot --}}
-                        <span @class(['pointer-events-none absolute left-1/2 size-2 -translate-1/2 rounded-full border-2 border-maroon bg-white transition-transform group-hover:scale-150 group-focus:scale-150', 'opacity-0 group-hover:opacity-100 group-focus:opacity-100' => $n > 31]) style="top: {{ $y }}%"></span>
-                        <div @class([
-                                'pointer-events-none absolute z-10 mb-2.5 hidden -translate-y-full rounded-lg bg-ink px-2.5 py-1.5 text-[11px] whitespace-nowrap text-white shadow-pop group-hover:block group-focus:block',
-                                'left-1/2 -translate-x-1/2' => $i > 0 && $i < $n - 1,
-                                'left-0' => $i === 0,
-                                'right-0' => $i === $n - 1 && $n > 1,
-                             ]) style="top: calc({{ $y }}% - 8px)">
-                            <span class="text-white/70">{{ $g['lengkap'] }}</span><br><b class="tabular-nums">{{ $rp($g['nilai']) }}</b>
-                        </div>
-                    </div>
-                @endforeach
-            </div>
-        </div>
-
-        {{-- Sumbu X --}}
-        <div></div>
-        <div class="mt-2 flex text-[11px] text-muted">
-            @foreach ($grafik as $i => $g)
-                {{-- Di HP label dijarangkan 2× supaya tidak bertumpuk --}}
-                <span @class(['min-w-0 flex-1 text-center whitespace-nowrap', 'max-sm:invisible' => ($i / $tiapLabel) % 2 === 1])>{{ $i % $tiapLabel === 0 ? $g['label'] : '' }}</span>
-            @endforeach
-        </div>
-    </div>
-</section>
+<div class="mb-5.5 print:mb-4" data-panel-grafik="banding">
+    <x-admin.grafik :grafik="$grafik" judul="Pendapatan vs Pengeluaran {{ $per }}" catatan="Pendapatan hanya dari pesanan lunas"
+        :seri="[['nama' => 'Pendapatan', 'warna' => $merah, 'nilai' => $nilaiMasuk], ['nama' => 'Pengeluaran', 'warna' => $biru, 'nilai' => $nilaiKeluar]]" />
+</div>
+<div class="mb-5.5 print:mb-4" data-panel-grafik="masuk" hidden>
+    <x-admin.grafik :grafik="$grafik" judul="Pendapatan {{ $per }}" catatan="Hanya pesanan lunas"
+        :seri="[['nama' => 'Pendapatan', 'warna' => $merah, 'nilai' => $nilaiMasuk]]" />
+</div>
+<div class="mb-5.5 print:mb-4" data-panel-grafik="keluar" hidden>
+    <x-admin.grafik :grafik="$grafik" judul="Pengeluaran {{ $per }}" catatan="Dari catatan pengeluaran toko"
+        :seri="[['nama' => 'Pengeluaran', 'warna' => $biru, 'nilai' => $nilaiKeluar]]" />
+</div>
 
 <div class="mb-5.5 grid gap-5.5 xl:grid-cols-2 print:mb-4 print:grid-cols-2 print:gap-2.5">
     {{-- ===== PRODUK TERLARIS ===== --}}
@@ -315,4 +232,57 @@
     </div>
     <div class="print:hidden"><x-admin.kaki :data="$transaksi" nama="transaksi" /></div>
 </section>
+</div>
+
+{{-- ===== CETAK: laporan keuangan ringkas ===== --}}
+<div class="hidden print:block">
+    @include('admin.laporan._cetak')
+</div>
+
+<script>
+    // Tab grafik: tampilkan satu panel
+    (() => {
+        const tab = [...document.querySelectorAll('[data-tab-grafik] [data-tab]')];
+        const panel = [...document.querySelectorAll('[data-panel-grafik]')];
+        tab.forEach(t => t.addEventListener('click', () => {
+            tab.forEach(x => x.setAttribute('aria-pressed', String(x === t)));
+            panel.forEach(p => p.hidden = p.dataset.panelGrafik !== t.dataset.tab);
+        }));
+    })();
+
+    // Filter periode: panel melayang di bawah tombol
+    (() => {
+        const tombol = document.getElementById('tombolPeriode');
+        const panel = document.getElementById('panelPeriode');
+        const dari = document.getElementById('dari'), sampai = document.getElementById('sampai');
+        const preset = panel.querySelector('[data-preset]');
+        const chip = [...panel.querySelectorAll('[data-cepat]')];
+
+        const buka = b => { panel.hidden = !b; tombol.setAttribute('aria-expanded', String(b)); };
+        tombol.addEventListener('click', () => buka(panel.hidden));
+        document.addEventListener('click', e => { if (!panel.hidden && !e.target.closest('[data-filter-periode]')) buka(false); });
+        document.addEventListener('keydown', e => { if (e.key === 'Escape' && !panel.hidden) { buka(false); tombol.focus(); } });
+
+        // Pilih cepat → isi tanggal (tetap perlu klik Terapkan)
+        chip.forEach(c => c.addEventListener('click', () => {
+            dari.value = c.dataset.dari; sampai.value = c.dataset.sampai; sampai.min = c.dataset.dari;
+            preset.value = c.dataset.cepat;
+            chip.forEach(x => x.setAttribute('aria-pressed', String(x === c)));
+        }));
+
+        // Ubah tanggal manual → bukan pilihan cepat lagi
+        [dari, sampai].forEach(i => i.addEventListener('input', () => {
+            sampai.min = dari.value;
+            preset.value = '';
+            chip.forEach(x => x.setAttribute('aria-pressed', 'false'));
+        }));
+
+        // Pilihan cepat dikirim sebagai ?periode=... (label "Bulan ini" dll tetap tampil)
+        panel.addEventListener('submit', () => {
+            if (preset.value) { dari.disabled = sampai.disabled = true; } else { preset.disabled = true; }
+        });
+
+        @if ($errors->has('sampai')) buka(true); @endif
+    })();
+</script>
 @endsection

@@ -2,7 +2,6 @@
 
 namespace App\Models;
 
-use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -14,14 +13,14 @@ class Produk extends Model
 
     protected $table = 'produk';
 
-    protected $fillable = ['kategori_id', 'nama_produk', 'slug', 'deskripsi', 'varian_judul', 'varian_pilihan', 'harga_bebas_min', 'stok', 'aktif'];
+    protected $fillable = ['kategori_id', 'nama_produk', 'slug', 'deskripsi', 'varian_judul', 'varian_pilihan', 'stok'];
 
     /** Sampul selalu ikut dimuat, karena dipakai hampir di semua halaman (katalog, keranjang, pesanan). */
     protected $with = ['sampul'];
 
     protected function casts(): array
     {
-        return ['aktif' => 'boolean', 'stok' => 'integer', 'varian_pilihan' => 'array'];
+        return ['stok' => 'integer', 'varian_pilihan' => 'array'];
     }
 
     public function kategori(): BelongsTo
@@ -45,10 +44,6 @@ class Produk extends Model
     {
         return $this->kategori?->slug === 'buket-uang';
     }
-
-    /** Pilihan warna di halaman detail (stok yang biasanya ready). Ubah di sini kalau stok berubah. */
-    public const WARNA_BUNGA = ['Pink pastel', 'Merah', 'Putih', 'Ungu', 'Campur'];
-    public const WARNA_KERTAS = ['Putih susu', 'Hitam', 'Pink', 'Cokelat kraft'];
 
     public function adalahCoklat(): bool
     {
@@ -149,11 +144,6 @@ class Produk extends Model
         return $chip;
     }
 
-    public function scopeAktif(Builder $query): void
-    {
-        $query->where('aktif', true);
-    }
-
     /** Semua foto produk, urut dari sampul. (Revisi: foto dipisah ke tabel gambar_produk) */
     public function galeri(): HasMany
     {
@@ -176,10 +166,5 @@ class Produk extends Model
     public function getSemuaGambarAttribute(): array
     {
         return $this->galeri->pluck('url')->filter()->values()->all();
-    }
-
-    public function produk(): \Illuminate\Database\Eloquent\Relations\BelongsTo
-    {
-        return $this->belongsTo(Produk::class)->withTrashed();
     }
 }

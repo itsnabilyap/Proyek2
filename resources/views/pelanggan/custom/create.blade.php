@@ -11,7 +11,7 @@
     $isian = 'h-11 rounded-xl border border-line bg-white px-3 text-sm font-normal focus:border-maroon focus:ring-4 focus:ring-maroon/15 focus:outline-none';
     $salah = fn ($kolom) => $errors->has($kolom) ? 'border-danger' : '';
     $kotak = 'flex h-full min-h-11 flex-col items-start rounded-[14px] border border-line bg-white px-3.5 py-2.5 text-[13px] font-semibold transition-colors hover:border-maroon peer-checked:border-2 peer-checked:border-maroon peer-checked:bg-[#FFF7F8] peer-checked:px-[13px] peer-checked:py-[9px] peer-focus-visible:ring-4 peer-focus-visible:ring-maroon/20';
-    $langkah = ['Kirim jenis, budget, dan referensi.', 'Admin membalas via WhatsApp dengan rancangan dan harga final.', 'Setuju, bayar, lalu buket dirangkai.'];
+    $langkah = ['Isi nama, nomor WA, jenis, budget, dan referensi.', 'Admin membalas via WhatsApp dengan rancangan dan harga final.', 'Setuju, bayar, lalu buket dirangkai.'];
 @endphp
 
 @section('content')
@@ -27,39 +27,50 @@
               class="min-w-0 flex-[999_1_560px] rounded-[20px] border border-line-soft bg-white p-5 sm:p-7">
             @csrf
 
-            {{-- 1. Jenis --}}
-            <fieldset>
-                <legend class="{{ $judul }}">1. Jenis buket</legend>
-                <div class="grid grid-cols-2 gap-2.5 sm:grid-cols-[repeat(auto-fill,minmax(150px,1fr))]">
+            {{-- 1. Data pemesan --}}
+            <fieldset class="mb-5.5">
+            <legend class="{{ $judul }}">1. Data pemesan</legend>
+            <div class="grid gap-3.5 sm:grid-cols-2">
+                <label class="{{ $label }}"><span>Nama Pemesan</span>
+                    <input type="text" name="nama_pemesan" value="{{ old('nama_pemesan', auth()->user()?->name) }}" maxlength="100" placeholder="Nama lengkap pemesan" autocomplete="name" required
+                           class="{{ $isian }} {{ $salah('nama_pemesan') }}">
+                    @error('nama_pemesan') <span class="field-error">{{ $message }}</span> @enderror
+                </label>
+                <label class="{{ $label }}"><span>Nomor WhatsApp</span>
+                    <input type="tel" name="no_whatsapp" value="{{ old('no_whatsapp', auth()->user()?->no_hp) }}" placeholder="cth: 081234567890" autocomplete="tel" required
+                           class="{{ $isian }} {{ $salah('no_whatsapp') }}">
+                    @error('no_whatsapp') <span class="field-error">{{ $message }}</span> @enderror
+                </label>
+            </div>
+            </fieldset>
+
+            {{-- 2. Jenis & budget --}}
+            <fieldset class="mb-5.5">
+            <legend class="{{ $judul }}">2. Jenis &amp; budget</legend>
+            <label class="{{ $label }} mb-3.5"><span>Pilih Jenis Bucket</span>
+                <select name="jenis_bucket" id="jenisBucket" required class="{{ $isian }} {{ $salah('jenis_bucket') }}">
+                    <option value="" disabled @selected(! $jenisDipilih)>Pilih jenis buket bunga / hadiah</option>
                     @foreach ($jenisList as $jenis => $j)
+                        <option value="{{ $jenis }}" @selected($jenisDipilih === $jenis)>{{ $jenis }}</option>
+                    @endforeach
+                </select>
+                @error('jenis_bucket') <span class="field-error">{{ $message }}</span> @enderror
+                <span id="infoJenis" class="text-[12.5px] font-normal text-muted" @if (! $jenisDipilih) hidden @endif>{{ $jenisDipilih ? $jenisList[$jenisDipilih]['info'] : '' }}</span>
+            </label>
+
+            {{-- Budget: 3 pilihan sama untuk semua jenis --}}
+            <div role="radiogroup" aria-labelledby="judulBudget">
+                <p id="judulBudget" class="mb-1.5 text-[13px] font-semibold">Pilih Budget (Rp)</p>
+                <div class="grid grid-cols-3 gap-2.5">
+                    @foreach ($budgetList as $kunci => $teks)
                         <label class="relative block">
-                            <input type="radio" name="jenis_bucket" value="{{ $jenis }}" @checked($jenisDipilih === $jenis) required class="peer sr-only">
-                            <span class="{{ $kotak }}">
-                                <strong class="text-sm">{{ \App\Models\Custom::namaPendek($jenis) }}</strong>
-                                <span class="mt-0.5 text-xs font-normal text-muted">{{ $j['kisaran'] }}</span>
-                            </span>
+                            <input type="radio" name="budget" value="{{ $kunci }}" @checked($budgetDipilih === $kunci) required class="peer sr-only">
+                            <span class="{{ $kotak }} items-center! justify-center text-center">{{ $teks }}</span>
                         </label>
                     @endforeach
                 </div>
-                @error('jenis_bucket') <span class="field-error">{{ $message }}</span> @enderror
-                <p id="infoJenis" class="mt-2 mb-5.5 text-[12.5px] text-muted">{{ $jenisList[$jenisDipilih]['info'] }}</p>
-            </fieldset>
-
-            {{-- 2. Budget: pilihannya berbeda per jenis. Grup jenis lain disembunyikan & dimatikan. --}}
-            <fieldset class="mb-5.5">
-                <legend class="{{ $judul }}">2. Budget kamu</legend>
-                @foreach ($jenisList as $jenis => $j)
-                    <div data-budget="{{ $jenis }}" class="flex flex-wrap gap-2" @if ($jenis !== $jenisDipilih) hidden @endif>
-                        @foreach ($j['budget'] as $b)
-                            <label class="relative">
-                                <input type="radio" name="budget" value="{{ $b }}" required class="peer sr-only"
-                                       @checked($jenis === $jenisDipilih && $budgetDipilih === $b) @disabled($jenis !== $jenisDipilih)>
-                                <span class="{{ $kotak }} justify-center">{{ $b }}</span>
-                            </label>
-                        @endforeach
-                    </div>
-                @endforeach
                 @error('budget') <span class="field-error">{{ $message }}</span> @enderror
+            </div>
             </fieldset>
 
             {{-- 3. Detail --}}
@@ -72,24 +83,19 @@
                                class="{{ $isian }} {{ $salah('tanggal_dibutuhkan') }}">
                         @error('tanggal_dibutuhkan') <span class="field-error">{{ $message }}</span> @enderror
                     </label>
-                    <label class="{{ $label }}">No. WhatsApp
-                        <input type="tel" name="no_whatsapp" value="{{ old('no_whatsapp', auth()->user()?->no_hp) }}" placeholder="08xxxxxxxxxx" autocomplete="tel" required
-                               class="{{ $isian }} {{ $salah('no_whatsapp') }}">
-                        @error('no_whatsapp') <span class="field-error">{{ $message }}</span> @enderror
+                    <label class="{{ $label }}">Warna &amp; tema
+                        <input type="text" name="tema" id="tema" value="{{ old('tema') }}" maxlength="150" placeholder="{{ $jenisDipilih ? $jenisList[$jenisDipilih]['contoh'] : 'Contoh: mawar merah, kertas hitam' }}"
+                               class="{{ $isian }} {{ $salah('tema') }}">
+                        @error('tema') <span class="field-error">{{ $message }}</span> @enderror
                     </label>
                 </div>
 
-                <label class="{{ $label }}">Warna &amp; tema
-                    <input type="text" name="tema" id="tema" value="{{ old('tema') }}" maxlength="150" placeholder="{{ $jenisList[$jenisDipilih]['contoh'] }}"
-                           class="{{ $isian }} {{ $salah('tema') }}">
-                    @error('tema') <span class="field-error">{{ $message }}</span> @enderror
-                </label>
-
                 <div class="{{ $label }}">
                     <span>Foto referensi <span class="font-normal text-muted">(opsional)</span></span>
-                    <label class="relative flex min-h-21 cursor-pointer items-center justify-center gap-2 overflow-hidden rounded-[14px] border-2 border-dashed border-[#E2C3CA] bg-cream px-4 text-center font-medium text-muted transition-colors hover:border-maroon focus-within:border-maroon">
-                        <i class="bi bi-upload text-lg text-maroon"></i>
-                        <span id="namaFoto">Pilih foto (maks. 2 MB)</span>
+                    <label class="relative flex min-h-21 w-full min-w-0 cursor-pointer items-center justify-center gap-2 overflow-hidden rounded-[14px] border-2 border-dashed border-[#E2C3CA] bg-cream px-4 text-center font-medium text-muted transition-colors hover:border-maroon focus-within:border-maroon">
+                        <i class="bi bi-upload shrink-0 text-lg text-maroon"></i>
+                        {{-- Nama file panjang dipotong "…" supaya halaman tidak melebar di HP --}}
+                        <span id="namaFoto" class="min-w-0 truncate">Pilih foto (maks. 2 MB)</span>
                         <input type="file" name="foto_referensi" id="fotoReferensi" accept="image/*" class="absolute inset-0 cursor-pointer opacity-0">
                     </label>
                     @error('foto_referensi') <span class="field-error">{{ $message }}</span> @enderror
@@ -147,7 +153,7 @@
 </div>
 
 <script>
-    // Ganti info, pilihan budget, dan contoh "warna & tema" sesuai jenis yang dipilih
+    // Ganti info dan contoh "warna & tema" sesuai jenis yang dipilih
     (() => {
         const form = document.getElementById('customForm');
         const data = @json($jenisList);
@@ -155,13 +161,10 @@
         form.addEventListener('change', e => {
             if (e.target.name === 'jenis_bucket') {
                 const j = e.target.value;
-                document.getElementById('infoJenis').textContent = data[j].info;
+                const info = document.getElementById('infoJenis');
+                info.textContent = data[j].info;
+                info.hidden = false;
                 document.getElementById('tema').placeholder = data[j].contoh;
-                form.querySelectorAll('[data-budget]').forEach(grup => {
-                    const aktif = grup.dataset.budget === j;
-                    grup.hidden = !aktif;
-                    grup.querySelectorAll('input').forEach(i => { i.disabled = !aktif; if (!aktif) i.checked = false; });
-                });
             }
             if (e.target.id === 'fotoReferensi') {
                 document.getElementById('namaFoto').textContent = e.target.files[0]?.name || 'Pilih foto (maks. 2 MB)';

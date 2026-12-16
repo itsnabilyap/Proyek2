@@ -5,9 +5,14 @@ namespace App\Http\Controllers;
 use App\Models\Custom;
 use App\Models\Pesanan;
 use App\Models\Produk;
+use App\Services\GeoapifyService;
+use App\Services\NotifWa;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
@@ -57,6 +62,8 @@ class CheckoutController extends Controller
             'alamat'            => ['required_if:metode_pengiriman,kurir', 'nullable', 'string', 'max:500'],
             'patokan'           => ['nullable', 'string', 'max:200'],
             'layanan_kurir'     => ['required_if:metode_pengiriman,kurir', 'nullable', Rule::in(array_keys(Pesanan::KURIR))],
+            'lat'               => ['required_if:metode_pengiriman,kurir', 'nullable', 'numeric', 'between:-11,6'],
+            'lng'               => ['required_if:metode_pengiriman,kurir', 'nullable', 'numeric', 'between:95,141'],
             'tanggal'           => ['required', 'date', 'after_or_equal:today'],
             'slot_waktu'        => ['required', Rule::in(Pesanan::SLOT)],
             'catatan_florist'   => ['nullable', 'string', 'max:300'],
@@ -70,6 +77,10 @@ class CheckoutController extends Controller
             'no_whatsapp.regex'          => 'Nomor WhatsApp harus diawali 08 atau 628.',
             'alamat.required_if'         => 'Alamat pengiriman wajib diisi.',
             'layanan_kurir.required_if'  => 'Pilih layanan kurir.',
+            'lat.required_if'            => 'Tentukan titik lokasi antar di peta.',
+            'lat.between'                => 'Titik lokasi harus di Indonesia.',
+            'lng.required_if'            => 'Tentukan titik lokasi antar di peta.',
+            'lng.between'                => 'Titik lokasi harus di Indonesia.',
             'tanggal.required'           => 'Pilih tanggal.',
             'tanggal.after_or_equal'     => 'Tanggal tidak boleh sebelum hari ini.',
             'slot_waktu.required'        => 'Pilih slot waktu.',
@@ -79,71 +90,157 @@ class CheckoutController extends Controller
         $user = $request->user();
         $pickup = $data['metode_pengiriman'] === 'pickup';
 
+        // Slot hari ini yang jam mulainya sudah lewat tidak bisa dipilih (tidak mungkin diantar).
+        if (Carbon::parse($data['tanggal'])->isToday() && $this->slotSudahLewat($data['slot_waktu'])) {
+            throw ValidationException::withMessages([
+                'slot_waktu' => 'Slot ini sudah lewat. Pilih jam berikutnya atau tanggal lain.',
+            ]);
+        }
+
         // Data kurir dibuang kalau ambil di toko.
         if ($pickup) {
-            $data['alamat'] = $data['patokan'] = $data['layanan_kurir'] = null;
+            $data['alamat'] = $data['patokan'] = $data['layanan_kurir'] = $data['lat'] = $data['lng'] = null;
+            $data['jarak_km'] = null;
+        } else {
+            // Jarak dihitung ulang di server (angka ongkir dari browser tidak dipercaya)
+            $geo = app(GeoapifyService::class);
+            $data['jarak_km'] = $geo->jarakDariToko((float) $data['lat'], (float) $data['lng']);
+
+            if ($data['jarak_km'] === null) {
+                // Rute gagal (Geoapify mati / pin di area tanpa jalan terpetakan): pakai perkiraan
+                // garis lurus + 30%, supaya pelanggan tetap bisa menyelesaikan pesanan kurir.
+                $data['jarak_km'] = $geo->perkiraanKm((float) $data['lat'], (float) $data['lng']);
+                Log::warning('Ongkir memakai perkiraan jarak', [
+                    'user_id' => $user->id,
+                    'lat' => $data['lat'],
+                    'lng' => $data['lng'],
+                    'km' => $data['jarak_km'],
+                ]);
+            }
         }
 
         if (! empty($data['custom_id'])) {
             $pesanan = $this->buatPesananCustom($request, $data, $pickup);
         } else {
-        $pesanan = DB::transaction(function () use ($user, $data, $pickup) {
-            $items = $user->keranjang()->whereIn('id', $data['item'])->with('ukuran')->get();
+            $pesanan = DB::transaction(function () use ($user, $data, $pickup) {
+                $items = $user->keranjang()->whereIn('id', $data['item'])->with('ukuran')->get();
 
-            if ($items->isEmpty()) {
-                throw ValidationException::withMessages(['keranjang' => 'Keranjang kosong.']);
-            }
-
-            $subtotal = 0;
-            foreach ($items as $item) {
-                // Kunci baris produk supaya dua pembeli tidak mengambil stok terakhir bersamaan.
-                $produk = Produk::lockForUpdate()->findOrFail($item->ukuran->produk_id);
-
-                if ($produk->stok < $item->jumlah) {
-                    throw ValidationException::withMessages([
-                        'keranjang' => "Stok {$produk->nama_produk} tinggal {$produk->stok}.",
-                    ]);
+                if ($items->isEmpty()) {
+                    throw ValidationException::withMessages(['keranjang' => 'Keranjang kosong.']);
                 }
 
-                $item->setRelation('produk', $produk);
-                $subtotal += $item->harga_satuan * $item->jumlah;
-            }
+                $subtotal = 0;
+                $terpakai = []; // produk_id => jumlah yang sudah masuk pesanan ini
 
-            $ongkir = $pickup ? 0 : Pesanan::KURIR[$data['layanan_kurir']]['ongkir'];
+                foreach ($items as $item) {
+                    // Kunci baris produk supaya dua pembeli tidak mengambil stok terakhir bersamaan.
+                    // withTrashed: produk yang sudah dihapus admin tetap ketemu, lalu ditolak dengan pesan jelas.
+                    $produk = Produk::withTrashed()->lockForUpdate()->findOrFail($item->ukuran->produk_id);
 
-            $pesanan = $user->pesanan()->create([
-                ...collect($data)->except('item')->all(),
-                'subtotal' => $subtotal,
-                'ongkir' => $ongkir,
-                'total_harga' => $subtotal + $ongkir,
-            ]);
+                    if ($produk->trashed()) {
+                        throw ValidationException::withMessages([
+                            'keranjang' => "{$produk->nama_produk} sudah tidak dijual. Hapus dari keranjang untuk melanjutkan.",
+                        ]);
+                    }
 
-            foreach ($items as $item) {
-                $pesanan->detailPesanan()->create([
-                    'produk_id' => $item->produk->id,
-                    'ukuran_produk_id' => $item->ukuran->id,
-                    'nama_produk' => $item->produk->nama_produk,
-                    'nama_ukuran' => $item->nama_ukuran,
-                    'varian' => $item->varian,
-                    'warna' => $item->warna,
-                    'harga' => $item->harga_satuan,
-                    'jumlah' => $item->jumlah,
-                    'kartu_ucapan' => $item->kartu_ucapan,
+                    // Hitung kumulatif per produk: dua ukuran dari produk yang sama bisa menghabiskan stok.
+                    $sudah = $terpakai[$produk->id] ?? 0;
+
+                    if ($produk->stok < $sudah + $item->jumlah) {
+                        throw ValidationException::withMessages([
+                            'keranjang' => $sudah > 0
+                                ? "Stok {$produk->nama_produk} tinggal {$produk->stok}, dan sebagian sudah masuk pesanan ini."
+                                : "Stok {$produk->nama_produk} tinggal {$produk->stok}.",
+                        ]);
+                    }
+
+                    $terpakai[$produk->id] = $sudah + $item->jumlah;
+
+                    $item->setRelation('produk', $produk);
+                    $subtotal += $item->harga_satuan * $item->jumlah;
+                }
+
+                $ongkir = $pickup ? 0 : Pesanan::hitungOngkir($data['layanan_kurir'], $data['jarak_km']);
+
+                $pesanan = $user->pesanan()->create([
+                    ...collect($data)->except('item')->all(),
+                    'subtotal' => $subtotal,
+                    'ongkir' => $ongkir,
+                    'total_harga' => $subtotal + $ongkir,
                 ]);
-                $item->produk->decrement('stok', $item->jumlah);
-            }
 
-            $user->keranjang()->whereIn('id', $items->pluck('id'))->delete();
+                foreach ($items as $item) {
+                    $pesanan->detailPesanan()->create([
+                        'produk_id' => $item->produk->id,
+                        'ukuran_produk_id' => $item->ukuran->id,
+                        'nama_produk' => $item->produk->nama_produk,
+                        'nama_ukuran' => $item->nama_ukuran,
+                        'varian' => $item->varian,
+                        'warna' => $item->warna,
+                        'harga' => $item->harga_satuan,
+                        'jumlah' => $item->jumlah,
+                        'kartu_ucapan' => $item->kartu_ucapan,
+                    ]);
+                    $item->produk->decrement('stok', $item->jumlah);
+                }
 
-            return $pesanan->fresh();
-        });
+                $user->keranjang()->whereIn('id', $items->pluck('id'))->delete();
+
+                return $pesanan->fresh();
+            });
         }
 
         if (! $user->no_hp) {
             $user->update(['no_hp' => $data['no_whatsapp']]);
         }
 
+        // WA otomatis: rincian pesanan + link bayar (dikirim setelah halaman tampil)
+        app(NotifWa::class)->pesananDibuat($pesanan->load(['detailPesanan', 'pelanggan']));
+
         return redirect()->route('pembayaran.show', $pesanan);
+    }
+
+    /* ================================================================
+       PETA CHECKOUT (Geoapify)
+       ================================================================ */
+
+    /** Saran alamat saat pelanggan mengetik di kotak "Cari lokasi". */
+    public function cariAlamat(Request $request, GeoapifyService $geo): JsonResponse
+    {
+        $teks = trim((string) $request->query('q'));
+
+        return response()->json(mb_strlen($teks) < 3 ? [] : $geo->cariAlamat(mb_substr($teks, 0, 120)));
+    }
+
+    /** Jarak toko → pin, plus ongkir motor & mobil. */
+    public function ongkir(Request $request, GeoapifyService $geo): JsonResponse
+    {
+        $titik = $request->validate([
+            'lat' => ['required', 'numeric', 'between:-11,6'],
+            'lng' => ['required', 'numeric', 'between:95,141'],
+        ]);
+
+        $rute = $geo->rute((float) $titik['lat'], (float) $titik['lng']);
+
+        // Rute gagal (Geoapify mati / titik tanpa jalan): pakai perkiraan supaya ongkir tetap muncul.
+        $km = $rute['km'] ?? $geo->perkiraanKm((float) $titik['lat'], (float) $titik['lng']);
+
+        return response()->json([
+            'jarak_km'  => $km,
+            'rute'      => $rute['garis'] ?? [],   // garis toko → pelanggan untuk digambar di peta
+            'perkiraan' => $rute === null,          // true: jarak diperkirakan (garis lurus + 30%)
+            'ongkir'    => collect(Pesanan::KURIR)->keys()->mapWithKeys(fn ($k) => [$k => Pesanan::hitungOngkir($k, $km)]),
+        ]);
+    }
+
+    /** Slot hari ini yang jam mulainya sudah lewat? ("09.00 – 11.00 WIB" → 09:00) */
+    private function slotSudahLewat(string $slot): bool
+    {
+        if (! preg_match('/^(\d{2})\.(\d{2})/', trim($slot), $m)) {
+            return false;
+        }
+
+        return now()->format('H:i') >= "{$m[1]}:{$m[2]}";
     }
 
     /* ================================================================
@@ -153,7 +250,7 @@ class CheckoutController extends Controller
     /** Request custom milik user yang sudah disetujui admin dan belum dibayar. */
     private function customSiapBayar(Request $request, ?int $id = null): Custom
     {
-        $custom = $request->user()->Custom()->with('pesanan')->findOrFail($id ?? (int) $request->query('custom'));
+        $custom = $request->user()->custom()->with('pesanan')->findOrFail($id ?? (int) $request->query('custom'));
 
         // Sudah ada tagihan yang masih berjalan → lanjutkan ke halaman bayarnya
         if ($custom->pesanan && $custom->pesanan->status_pesanan === 'menunggu_pembayaran') {
@@ -188,7 +285,7 @@ class CheckoutController extends Controller
             $custom = Custom::lockForUpdate()->findOrFail($data['custom_id']);
             $custom = $this->customSiapBayar($request, $custom->id);
 
-            $ongkir = $pickup ? 0 : Pesanan::KURIR[$data['layanan_kurir']]['ongkir'];
+            $ongkir = $pickup ? 0 : Pesanan::hitungOngkir($data['layanan_kurir'], $data['jarak_km']);
 
             $pesanan = $request->user()->pesanan()->create([
                 ...collect($data)->except(['item', 'custom_id'])->all(),

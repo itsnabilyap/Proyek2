@@ -6,7 +6,7 @@
     $baris = old('ukuran') ?? ($produk->exists && $produk->ukuran->isNotEmpty()
         ? $produk->ukuran->map(fn ($u) => [
             'id' => $u->id, 'nama' => $u->nama_ukuran, 'harga' => $u->harga,
-            'label' => $u->label, 'keterangan' => $u->keterangan, 'detail' => $u->detail,
+            'keterangan' => $u->keterangan,
         ])->all()
         : collect($C::UKURAN_AWAL)->map(fn ($n) => ['nama' => $n])->all());
 
@@ -63,10 +63,7 @@
                 @error('deskripsi') <small class="{{ $salah }}">{{ $message }}</small> @enderror
             </label>
 
-            <label class="flex cursor-pointer items-center gap-2.5 text-sm font-semibold">
-                <input type="checkbox" name="aktif" value="1" @checked(old('aktif', $produk->aktif)) class="size-4.5 accent-maroon">
-                Tampilkan di katalog
-            </label>
+            <p class="text-xs text-muted">Stok 0 = produk ditandai <b>Habis</b> di katalog dan tidak bisa dipesan.</p>
         </section>
 
         {{-- Foto --}}

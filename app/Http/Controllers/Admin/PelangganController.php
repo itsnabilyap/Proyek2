@@ -61,6 +61,6 @@ class PelangganController extends Controller
             ])
             ->withSum(['pesanan as total_belanja' => fn ($q) => $q->whereIn('status_pesanan', self::LUNAS)], 'total_harga')
             ->withMax('pesanan as pesanan_terakhir', 'created_at')
-            ->with(['pesanan' => fn ($q) => $q->latest()->limit(1)]); // untuk nomor WA cadangan
+            ->with('pesananTerakhir'); // untuk nomor WA cadangan
     }
 }

@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Pengaturan;
 use App\Models\User;
+use App\Services\GeoapifyService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -17,13 +18,18 @@ class PengaturanController extends Controller
 
     public function index(Request $r): View
     {
-        $tab = in_array($r->query('tab'), self::TAB) ? $r->query('tab') : 'profil';
+        $bisaKelola = $r->user()->can('kelola-toko');
+        $bawaan = $bisaKelola ? 'profil' : 'akun';
+        $boleh = $bisaKelola ? self::TAB : ['akun'];
+        $tab = in_array($r->query('tab'), $boleh) ? $r->query('tab') : $bawaan;
 
         $toko = Pengaturan::semua();
-        $pengguna = User::whereIn('role', ['owner', 'admin'])
-            ->orderByRaw("role = 'owner' DESC")
-            ->orderBy('id')
-            ->get();
+        $pengguna = $bisaKelola
+            ? User::whereIn('role', ['owner', 'admin'])
+                ->orderByRaw("role = 'owner' DESC")
+                ->orderBy('id')
+                ->get()
+            : collect();
 
         return view('admin.pengaturan.index', compact('tab', 'toko', 'pengguna'));
     }
@@ -39,6 +45,16 @@ class PengaturanController extends Controller
         ], ['logo.max' => 'Ukuran logo maksimal 2 MB.']);
 
         unset($data['logo']);
+
+        // Alamat berubah → perbarui titik peta toko (untuk peta & ongkir) lewat Geoapify.
+        $alamatBaru = trim((string) ($data['alamat'] ?? ''));
+        if ($alamatBaru !== '' && $alamatBaru !== Pengaturan::alamat()) {
+            $titik = app(GeoapifyService::class)->geocode($alamatBaru);
+            if ($titik) {
+                $data['toko_lat'] = $titik[0];
+                $data['toko_lng'] = $titik[1];
+            }
+        }
 
         if ($r->hasFile('logo')) {
             $file = $r->file('logo');

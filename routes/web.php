@@ -16,6 +16,7 @@ use App\Http\Controllers\Admin\PelangganController;
 use App\Http\Controllers\Admin\PesananController as AdminPesananController;
 use App\Http\Controllers\Admin\ProdukController;
 use App\Http\Controllers\Admin\PengaturanController;
+use App\Http\Controllers\Admin\PengeluaranController;
 use App\Http\Controllers\Admin\LaporanController;
 use App\Http\Controllers\Admin\CustomController as AdminCustomController;
 
@@ -48,6 +49,11 @@ Route::middleware('auth')->group(function () {
     Route::post('/checkout', [CheckoutController::class, 'store'])
         ->middleware('throttle:10,1')
         ->name('checkout.store');
+    // Peta checkout: cari alamat & hitung ongkir dari jarak (Geoapify, lewat server supaya kunci aman)
+    Route::get('/checkout/cari-alamat', [CheckoutController::class, 'cariAlamat'])
+        ->middleware('throttle:60,1')->name('checkout.cari-alamat');
+    Route::post('/checkout/ongkir', [CheckoutController::class, 'ongkir'])
+        ->middleware('throttle:30,1')->name('checkout.ongkir');
     Route::get('/keranjang', [KeranjangController::class, 'index'])->name('keranjang.index');
     Route::post('/keranjang', [KeranjangController::class, 'store'])->name('keranjang.store');
     Route::patch('/keranjang/{keranjang}', [KeranjangController::class, 'update'])->name('keranjang.update');
@@ -86,14 +92,13 @@ Route::middleware(['auth', 'role:admin,owner'])
 
         Route::get('/pengaturan', [PengaturanController::class, 'index'])->name('pengaturan.index');
         Route::put('/pengaturan/akun', [PengaturanController::class, 'updateAkun'])->name('pengaturan.akun');
-        Route::get('/laporan', [LaporanController::class, 'index'])->name('laporan.index');
-        Route::get('/laporan/ekspor', [LaporanController::class, 'ekspor'])->name('laporan.ekspor'); // akun sendiri boleh
         Route::get('/custom', [AdminCustomController::class, 'index'])->name('pesanan.custom.index');
         Route::get('/custom/{custom}', [AdminCustomController::class, 'show'])->name('pesanan.custom.show');
 
         // ===== UBAH: admin saja =====
         Route::middleware('role:admin')->group(function () {
             Route::patch('/pesanan/{pesanan:kode_pesanan}/status', [AdminPesananController::class, 'updateStatus'])->name('pesanan.status');
+            Route::patch('/pesanan/{pesanan:kode_pesanan}/batalkan', [AdminPesananController::class, 'batalkan'])->name('pesanan.batalkan');
 
             Route::get('/produk/tambah', [ProdukController::class, 'create'])->name('produk.create');
             Route::post('/produk', [ProdukController::class, 'store'])->name('produk.store');
@@ -112,6 +117,19 @@ Route::middleware(['auth', 'role:admin,owner'])
             Route::post('/pengaturan/pengguna', [PengaturanController::class, 'storePengguna'])->name('pengaturan.pengguna.store');
             Route::put('/pengaturan/pengguna/{user}', [PengaturanController::class, 'updatePengguna'])->name('pengaturan.pengguna.update');
             Route::delete('/pengaturan/pengguna/{user}', [PengaturanController::class, 'destroyPengguna'])->name('pengaturan.pengguna.destroy');
+
+            // Laporan penjualan (khusus owner)
+            Route::get('/laporan', [LaporanController::class, 'index'])->name('laporan.index');
+            Route::get('/laporan/ekspor', [LaporanController::class, 'ekspor'])->name('laporan.ekspor');
+
+            // Pengeluaran toko (khusus owner)
+            Route::get('/pengeluaran', [PengeluaranController::class, 'index'])->name('pengeluaran.index');
+            Route::post('/pengeluaran', [PengeluaranController::class, 'store'])->name('pengeluaran.store');
+            Route::put('/pengeluaran/{pengeluaran}', [PengeluaranController::class, 'update'])->name('pengeluaran.update');
+            Route::delete('/pengeluaran/{pengeluaran}', [PengeluaranController::class, 'destroy'])->name('pengeluaran.destroy');
+            Route::post('/pengeluaran/kategori', [PengeluaranController::class, 'kategoriStore'])->name('pengeluaran.kategori.store');
+            Route::put('/pengeluaran/kategori/{kategori}', [PengeluaranController::class, 'kategoriUpdate'])->name('pengeluaran.kategori.update');
+            Route::delete('/pengeluaran/kategori/{kategori}', [PengeluaranController::class, 'kategoriDestroy'])->name('pengeluaran.kategori.destroy');
         });
     });
 

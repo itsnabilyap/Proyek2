@@ -36,8 +36,7 @@ class DashboardController extends Controller
             ->pluck('total', 'metode_pengiriman');
 
         // ---- Stok menipis ----
-        $stokMenipis = Produk::where('aktif', true)
-            ->where('stok', '<', self::BATAS_STOK)
+        $stokMenipis = Produk::where('stok', '<', self::BATAS_STOK)
             ->orderBy('stok')
             ->get(['id', 'nama_produk', 'slug', 'stok']);
 

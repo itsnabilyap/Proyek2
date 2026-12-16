@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Custom;
+use App\Models\Pengaturan;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
@@ -14,7 +15,7 @@ class CustomController extends Controller
     /** Riwayat request custom milik pelanggan (menu profil > Request Custom). */
     public function riwayat(Request $request): View
     {
-        $riwayat = $request->user()->Custom()->with('pesanan')->latest()->paginate(10);
+        $riwayat = $request->user()->custom()->with('pesanan')->latest()->paginate(10);
 
         return view('pelanggan.custom.riwayat', compact('riwayat'));
     }
@@ -31,7 +32,8 @@ class CustomController extends Controller
 
         return view('pelanggan.custom.create', [
             'jenisList'   => Custom::JENIS,
-            'jenisAwal'   => array_key_exists((string) $jenis, Custom::JENIS) ? $jenis : array_key_first(Custom::JENIS),
+            'jenisAwal'   => array_key_exists((string) $jenis, Custom::JENIS) ? $jenis : null,   // kosong = "Pilih jenis..."
+            'budgetList'  => Custom::BUDGET,
         ]);
     }
 
@@ -45,18 +47,18 @@ class CustomController extends Controller
                 ->with('status', 'Masuk dulu untuk mengirim request custom. Isian kamu sudah disimpan.');
         }
 
-        $jenis = $request->input('jenis_bucket');
-        $budgetValid = Custom::JENIS[$jenis]['budget'] ?? [];
-
         $data = $request->validate([
+            'nama_pemesan'       => ['required', 'string', 'max:100'],
             'jenis_bucket'       => ['required', Rule::in(array_keys(Custom::JENIS))],
-            'budget'             => ['required', Rule::in($budgetValid)],
+            'budget'             => ['required', Rule::in(array_keys(Custom::BUDGET))],
             'tanggal_dibutuhkan' => ['required', 'date', 'after_or_equal:today'],
             'no_whatsapp'        => ['required', 'regex:/^(\+62|62|0)8[0-9]{7,12}$/'],
             'tema'               => ['nullable', 'string', 'max:150'],
             'foto_referensi'     => ['nullable', 'image', 'max:2048'],
             'catatan'            => ['nullable', 'string', 'max:1000'],
         ], [
+            'nama_pemesan.required'             => 'Nama pemesan wajib diisi.',
+            'nama_pemesan.max'                  => 'Nama pemesan maksimal 100 karakter.',
             'jenis_bucket.required'             => 'Pilih jenis buket.',
             'jenis_bucket.in'                   => 'Jenis buket tidak valid.',
             'budget.required'                   => 'Pilih budget.',
@@ -80,8 +82,7 @@ class CustomController extends Controller
         }
 
         $user = $request->user();
-        $data['nama_pemesan'] = $user->name;
-        $permintaan = $user->Custom()->create($data);
+        $permintaan = $user->custom()->create($data);
 
         // Simpan nomor WA ke akun kalau belum ada, supaya berikutnya terisi otomatis.
         if (! $user->no_hp) {
@@ -98,6 +99,6 @@ class CustomController extends Controller
             . ($permintaan->foto_referensi_url ? "- Foto referensi: {$permintaan->foto_referensi_url}" : '');
 
         return redirect()->route('custom.create')
-            ->with('custom_terkirim', 'https://wa.me/62895325820465?text=' . urlencode(trim($pesan)));
+            ->with('custom_terkirim', Pengaturan::waLink(trim($pesan)));
     }
 }

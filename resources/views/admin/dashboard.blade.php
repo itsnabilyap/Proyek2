@@ -7,15 +7,8 @@
     $selisih = $masukHariIni - $masukKemarin;
     $batas = \App\Http\Controllers\Admin\DashboardController::BATAS_STOK;
 
-    $statusAdmin = [
-        'menunggu_pembayaran' => ['Menunggu bayar', 'b-kuning'],
-        'dirangkai'           => ['Perlu dirangkai', 'b-kuning'],
-        'siap_diambil'        => ['Siap diambil', 'b-ungu'],
-        'siap_dikirim'        => ['Siap dikirim', 'b-ungu'],
-        'dikirim'             => ['Dikirim', 'b-biru'],
-        'selesai'             => ['Selesai', 'b-hijau'],
-        'dibatalkan'          => ['Dibatalkan', 'b-abu'],
-    ];
+    // Satu sumber label status (jangan disalin ulang di sini).
+    $statusAdmin = \App\Http\Controllers\Admin\PesananController::STATUS;
 
     $produkSingkat = function ($p) {
         $d = $p->detailPesanan->first();
@@ -173,12 +166,24 @@
                 @if ($c->catatan) <p class="text-[13px] text-ink-soft">“{{ \Illuminate\Support\Str::limit($c->catatan, 120) }}”</p> @endif
                 @if ($c->tema) <small class="text-xs text-muted">Warna &amp; tema: <b class="text-ink">{{ $c->tema }}</b></small> @endif
                 @if ($c->foto_referensi_url) <a href="{{ $c->foto_referensi_url }}" target="_blank" rel="noopener" class="text-xs font-semibold text-maroon hover:underline"><i class="bi bi-image"></i> Lihat foto referensi</a> @endif
-                {{-- Admin: klik → status jadi "Dihubungi", WA terbuka di tab baru, kartu hilang dari daftar --}}
+                {{-- Admin: tulis balasan → dikirim lewat Kirimi → kalau terkirim, status "Dihubungi" & kartu hilang --}}
                 @can('kelola')
-                    <form method="POST" action="{{ route('admin.pesanan.custom.balas', $c) }}" target="_blank" data-balas>
-                        @csrf
-                        <button type="submit" class="btn btn-sm btn-primary rounded-xl">Balas via WhatsApp</button>
-                    </form>
+                    @php $bukaForm = old('balas_id') == $c->id; @endphp
+                    <details class="group w-full" @if ($bukaForm) open @endif>
+                        <summary class="btn btn-sm btn-primary w-fit cursor-pointer list-none rounded-xl group-open:hidden [&::-webkit-details-marker]:hidden">Balas via WhatsApp</summary>
+                        <form method="POST" action="{{ route('admin.pesanan.custom.balas', $c) }}" class="mt-1 flex flex-col gap-2" data-balas>
+                            @csrf
+                            <input type="hidden" name="balas_id" value="{{ $c->id }}">
+                            <label class="text-xs font-semibold">Pesan ke {{ $c->no_whatsapp }}
+                                <textarea name="pesan" rows="4" maxlength="2000" required
+                                          class="field mt-1.5 min-h-24 bg-white text-[13px] font-normal">{{ $bukaForm ? old('pesan') : $c->pesan_awal }}</textarea>
+                            </label>
+                            <div class="flex flex-wrap items-center gap-2.5">
+                                <button type="submit" class="btn btn-sm btn-primary rounded-xl" data-tombol-kirim><i class="bi bi-send"></i> Kirim</button>
+                                <a href="{{ $c->link_wa }}" target="_blank" rel="noopener noreferrer" class="text-xs font-semibold text-muted hover:text-maroon hover:underline">Buka di WhatsApp saja</a>
+                            </div>
+                        </form>
+                    </details>
                 @else
                     <a href="{{ $c->link_wa }}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-primary rounded-xl">Balas via WhatsApp</a>
                 @endcan
@@ -222,8 +227,12 @@
 </section>
 
 <script>
-    // Request custom dibalas: muat ulang dashboard supaya kartunya hilang (WA sudah terbuka di tab baru)
-    document.querySelectorAll('[data-balas]').forEach(f => f.addEventListener('submit', () => setTimeout(() => location.reload(), 800)));
+    // Balas request custom: cegah klik dobel saat menunggu Kirimi
+    document.querySelectorAll('[data-balas]').forEach(f => f.addEventListener('submit', () => {
+        const b = f.querySelector('[data-tombol-kirim]');
+        b.disabled = true;
+        b.innerHTML = '<i class="bi bi-hourglass-split"></i> Mengirim…';
+    }));
 
     // Filter jadwal besok: Semua / Kurir / Pick up
     document.querySelectorAll('[data-jadwal]').forEach(btn => {

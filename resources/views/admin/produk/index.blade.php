@@ -14,8 +14,8 @@
     $k = fn ($n) => ($n % 1000 === 0 ? $n / 1000 : number_format($n / 1000, 1, ',', '')) . 'k';
     $kartu = [
         'semua'    => ['Total produk', ''],
-        'tampil'   => ['Tampil di katalog', 'text-ok'],
-        'sembunyi' => ['Disembunyikan', 'text-muted'],
+        'tersedia' => ['Tersedia', 'text-ok'],
+        'habis'    => ['Habis', 'text-danger'],
         'menipis'  => ['Stok menipis', 'text-danger'],
     ];
     $bisaKelola = auth()->user()->can('kelola');
@@ -50,7 +50,14 @@
     <x-admin.banner>
         <strong>{{ $menipis->count() }} produk stoknya kurang dari {{ $batas }}:</strong>
         {{ $menipis->map(fn ($p) => $p->nama_produk . ' (' . ($p->stok ? $p->stok : 'habis') . ')')->implode(', ') }}.
-        <x-slot:aksi><a href="{{ route('admin.produk.index', ['filter' => 'menipis']) }}">Lihat</a></x-slot:aksi>
+        {{-- Sedang menampilkan yang menipis → tombol kembali ke semua produk --}}
+        <x-slot:aksi>
+            @if (request('filter') === 'menipis')
+                <a href="{{ route('admin.produk.index') }}">Lihat semua</a>
+            @else
+                <a href="{{ route('admin.produk.index', ['filter' => 'menipis']) }}">Lihat</a>
+            @endif
+        </x-slot:aksi>
     </x-admin.banner>
 @endif
 
@@ -62,7 +69,7 @@
                 <tr>
                     <th>Produk</th><th>Harga (S / M / L)</th><th>Stok Siap Jual</th>
                     @if ($bisaKelola) <th>Tambah Stok</th> @endif
-                    <th>Stok Minimal</th><th>Tampil di Katalog</th>
+                    <th>Stok Minimal</th><th>Tersedia</th>
                     @if ($bisaKelola) <th class="text-right!">Aksi</th> @endif
                 </tr>
             </thead>
@@ -111,15 +118,15 @@
                             @if ($bisaKelola)
                                 <form method="POST" action="{{ route('admin.produk.toggle', $p) }}">
                                     @csrf @method('PATCH')
-                                    {{-- Saklar: warna & posisi bulatan mengikuti aria-checked --}}
-                                    <button type="submit" role="switch" aria-checked="{{ $p->aktif ? 'true' : 'false' }}"
-                                            title="{{ $p->aktif ? 'Sembunyikan' : 'Tampilkan' }}"
+                                    {{-- Saklar: aktif = tersedia (stok > 0), mati = habis (stok 0) --}}
+                                    <button type="submit" role="switch" aria-checked="{{ $p->stok > 0 ? 'true' : 'false' }}"
+                                            title="{{ $p->stok > 0 ? 'Tandai habis' : 'Tandai tersedia' }}"
                                             class="group relative h-7 w-12 rounded-full bg-[#E6DADD] transition-colors aria-checked:bg-maroon">
                                         <span class="absolute top-1 left-1 size-5 rounded-full bg-white shadow-[0_1px_3px_rgb(0_0_0/0.2)] transition-transform group-aria-checked:translate-x-5"></span>
                                     </button>
                                 </form>
                             @else
-                                <span class="badge {{ $p->aktif ? 'b-hijau' : 'b-abu' }}">{{ $p->aktif ? 'Tampil' : 'Disembunyikan' }}</span>
+                                <span class="badge {{ $p->stok > 0 ? 'b-hijau' : 'b-merah' }}">{{ $p->stok > 0 ? 'Tersedia' : 'Habis' }}</span>
                             @endif
                         </td>
 
@@ -154,7 +161,7 @@
         if ($bukaUlang) {
             $produkForm = old('_produk_id')
                 ? \App\Models\Produk::with('ukuran')->find(old('_produk_id'))
-                : new \App\Models\Produk(['aktif' => true, 'stok' => 0]);
+                : new \App\Models\Produk(['stok' => 0]);
         }
     @endphp
 

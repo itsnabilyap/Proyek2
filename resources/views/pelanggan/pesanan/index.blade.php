@@ -5,7 +5,7 @@
 
 @php
     $rupiah = fn ($n) => 'Rp' . number_format((int) $n, 0, ',', '.');
-    $wa = fn ($kode) => 'https://wa.me/6283184710305?text=' . urlencode("Halo @bucket.imy, saya mau tanya pesanan {$kode}.");
+    $wa = fn ($kode) => \App\Models\Pengaturan::waLink("Halo @bucket.imy, saya mau tanya pesanan {$kode}.");
 
     $chip = 'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-semibold';
     $catatan = 'rounded-xl bg-blush-50 px-4 py-3 text-[13px] text-ink-soft';
@@ -108,7 +108,7 @@
                             @php
                                 $detail = [
                                     [$pickup ? 'Pengambil' : 'Penerima', $p->nama_penerima . ' · ' . $p->no_whatsapp],
-                                    [$pickup ? 'Lokasi' : 'Alamat', $pickup ? 'Atelier @bucket.imy, Jl. Tridaya Barat, Indramayu' : $p->alamat],
+                                    [$pickup ? 'Lokasi' : 'Alamat', $pickup ? 'Atelier @bucket.imy, ' . \App\Models\Pengaturan::alamat() : $p->alamat],
                                     ['Jadwal', $p->tanggal->translatedFormat('l, j M Y') . ' · ' . $p->slot_waktu],
                                     ['Pembayaran', $metode . ($p->pembayaran->first()?->dibayar_pada ? ', lunas ' . $p->pembayaran->first()->dibayar_pada->translatedFormat('j M Y H.i') : '')],
                                 ];

@@ -30,8 +30,11 @@ class BatalkanPesananKedaluwarsa extends Command
 
         // 1) Tagihan Midtrans yang sudah lewat waktunya: tanya status aslinya ke Midtrans dulu.
         //    Kalau ternyata sudah dibayar → jadi lunas. Kalau expire → dibatalkan + stok kembali.
+        //    Tagihan lama tanpa kedaluwarsa_pada (sisa bug lama) dihitung dari created_at.
         $tagihan = Pembayaran::where('status', 'pending')
-            ->where('kedaluwarsa_pada', '<', now())
+            ->where(fn ($q) => $q
+                ->where('kedaluwarsa_pada', '<', now())
+                ->orWhere(fn ($x) => $x->whereNull('kedaluwarsa_pada')->where('created_at', '<', now()->subHours(self::BATAS_JAM))))
             ->with('pesanan')
             ->get();
 
@@ -46,7 +49,9 @@ class BatalkanPesananKedaluwarsa extends Command
 
             // Sudah lewat 30 menit dari batas tapi Midtrans tetap tidak memberi status final:
             // tagihan ini sudah tidak bisa dibayar, jadi aman dibatalkan.
-            if ($p->status === 'pending' && $p->kedaluwarsa_pada->lt(now()->subMinutes(30))) {
+            $batas = $p->kedaluwarsa_pada ?? $p->created_at->copy()->addHours(self::BATAS_JAM);
+
+            if ($p->status === 'pending' && $batas->lt(now()->subMinutes(30))) {
                 $p->update(['status' => 'kedaluwarsa']);
                 $p->pesanan?->load('detailPesanan')->batalkan();
             }

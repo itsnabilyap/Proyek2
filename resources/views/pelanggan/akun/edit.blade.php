@@ -91,7 +91,7 @@
             </div>
 
             <ul aria-live="polite" class="flex flex-wrap gap-x-5.5 gap-y-2 text-[13px] text-ink-soft">
-                @foreach (['panjang' => 'Minimal 8 karakter', 'campur' => 'Huruf dan angka', 'sama' => 'Konfirmasi sama'] as $kunci => $teks)
+                @foreach (['panjang' => 'Minimal 8 karakter', 'sama' => 'Konfirmasi sama'] as $kunci => $teks)
                     <li data-cek="{{ $kunci }}" class="group flex items-center gap-2 data-ok:text-ok">
                         <i class="bi bi-check inline-flex size-4.5 items-center justify-center rounded-full bg-line text-xs text-white transition-colors group-data-ok:bg-ok"></i> {{ $teks }}
                     </li>
@@ -133,7 +133,6 @@
 
         const cek = () => {
             set('panjang', baru.value.length >= 8);
-            set('campur', /[a-zA-Z]/.test(baru.value) && /\d/.test(baru.value));
             set('sama', baru.value !== '' && baru.value === ulang.value);
         };
         baru.addEventListener('input', cek);

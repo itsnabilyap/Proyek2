@@ -4,6 +4,8 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\Custom;
+use App\Services\KirimiService;
+use App\Services\NotifWa;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -43,16 +45,27 @@ class CustomController extends Controller
     }
 
     /**
-     * Tombol "Balas via WhatsApp" di dashboard: request ditandai "dihubungi" lalu WA dibuka.
-     * Catatan: website tidak bisa memastikan pesan benar-benar terkirim (nanti pakai webhook kirimi.id).
+     * Balas request custom dari dashboard lewat kirimi.id.
+     * Status baru berubah ke "dihubungi" kalau Kirimi bilang pesan TERKIRIM.
      */
-    public function balas(Custom $custom): RedirectResponse
+    public function balas(Request $request, Custom $custom, KirimiService $kirimi): RedirectResponse
     {
+        $pesan = $request->validate(
+            ['pesan' => ['required', 'string', 'max:2000']],
+            ['pesan.required' => 'Tulis pesan balasan dulu.', 'pesan.max' => 'Pesan maksimal 2000 karakter.'],
+        )['pesan'];
+
+        [$ok, $alasan] = $kirimi->kirim($custom->no_whatsapp, $pesan);
+
+        if (! $ok) {
+            return back()->withInput()->with('error', "Balasan ke {$custom->nama_pemesan} gagal terkirim: {$alasan}");
+        }
+
         if ($custom->status === 'baru') {
             $custom->update(['status' => 'dihubungi']);
         }
 
-        return redirect()->away($custom->link_wa);
+        return back()->with('success', "Balasan terkirim ke {$custom->nama_pemesan} ({$custom->no_whatsapp}).");
     }
 
     public function update(Request $request, Custom $custom): RedirectResponse
@@ -65,8 +78,22 @@ class CustomController extends Controller
             'harga_final.min'         => 'Harga final minimal Rp1.000.',
         ]);
 
+        // WA ke pelanggan kalau baru disetujui, atau harganya diubah setelah disetujui
+        $kabari = $data['status'] === 'disetujui'
+            && ($custom->status !== 'disetujui' || (int) $custom->harga_final !== (int) $data['harga_final']);
+
         $custom->update($data);
 
-        return back()->with('success', "Request #{$custom->id} ditandai " . strtolower(Custom::STATUS[$data['status']][0]) . '.');
+        $pesan = "Request #{$custom->id} ditandai " . strtolower(Custom::STATUS[$data['status']][0]) . '.';
+
+        if ($kabari && $custom->bisaDibayar()) {
+            [$ok, $alasan] = app(NotifWa::class)->customDisetujui($custom);
+            $pesan .= $ok ? " WA harga terkirim ke {$custom->nama_pemesan}." : '';
+            if (! $ok) {
+                return back()->with('success', $pesan)->with('error', "WA ke {$custom->nama_pemesan} gagal: {$alasan}");
+            }
+        }
+
+        return back()->with('success', $pesan);
     }
 }

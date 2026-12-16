@@ -5,7 +5,7 @@
 
 @php
     $rp = fn ($n) => 'Rp' . number_format((int) $n, 0, ',', '.');
-    $noWa = fn ($u) => $u->no_hp ?: $u->pesanan->first()?->no_whatsapp;
+    $noWa = fn ($u) => $u->no_hp ?: $u->pesananTerakhir?->no_whatsapp;
     $linkWa = function ($hp, $nama) {
         $angka = preg_replace('/\D/', '', (string) $hp);
         if (str_starts_with($angka, '0')) $angka = '62' . substr($angka, 1);

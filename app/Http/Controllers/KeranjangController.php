@@ -33,6 +33,11 @@ class KeranjangController extends Controller
 
         // Varian wajib dipilih kalau produknya punya varian, dan harus salah satu pilihannya.
         $produk = \App\Models\UkuranProduk::findOrFail($data['ukuran_produk_id'])->produk;
+
+        if (! $produk || $produk->trashed()) {
+            return back()->withInput()->withErrors(['jumlah' => 'Produk ini sudah tidak dijual.']);
+        }
+
         $data += $request->validate([
             'varian' => $produk->punyaVarian()
                 ? ['required', Rule::in($produk->varian_pilihan)]
@@ -42,27 +47,13 @@ class KeranjangController extends Controller
             'varian.in'       => 'Pilihan ' . strtolower((string) $produk->varian_judul) . ' tidak tersedia.',
         ]);
 
-        // "Harga lain" (Bucket Snack): pelanggan mengetik harga sendiri, minimal harga_bebas_min
-        $data['harga_bebas'] = null;
-        if ($produk->harga_bebas_min && $request->input('pakai_harga_lain')) {
-            $data['harga_bebas'] = (int) $request->validate([
-                'harga_lain' => ['required', 'integer', 'min:' . $produk->harga_bebas_min, 'max:5000000'],
-            ], [
-                'harga_lain.required' => 'Isi harga yang kamu inginkan.',
-                'harga_lain.min'      => 'Harga minimal Rp' . number_format($produk->harga_bebas_min, 0, ',', '.') . '.',
-            ])['harga_lain'];
-        }
-
-        // Warna bunga & kertas (bucket uang tidak memakai pilihan warna)
+        // Warna bunga & kertas: diketik bebas dalam satu kolom (bucket uang tidak memakai warna)
         if ($produk->pakaiWarna()) {
-            $warna = $request->validate([
-                'warna_bunga'  => ['nullable', Rule::in(Produk::WARNA_BUNGA)],
-                'warna_kertas' => ['nullable', Rule::in(Produk::WARNA_KERTAS)],
-            ]);
-            $data['warna'] = collect([
-                ($warna['warna_bunga'] ?? null) ? 'Bunga ' . strtolower($warna['warna_bunga']) : null,
-                ($warna['warna_kertas'] ?? null) ? 'kertas ' . strtolower($warna['warna_kertas']) : null,
-            ])->filter()->implode(' · ') ?: null;
+            $warna = $request->validate(
+                ['warna' => ['nullable', 'string', 'max:100']],
+                ['warna.max' => 'Warna bunga & kertas maksimal 100 karakter.'],
+            )['warna'] ?? null;
+            $data['warna'] = $warna ? trim(preg_replace('/\s+/', ' ', $warna)) : null;   // jadi satu baris
         }
 
         // Produk + ukuran + varian + warna + ucapan yang sama digabung, jumlahnya ditambah.
@@ -70,7 +61,6 @@ class KeranjangController extends Controller
             ->where('ukuran_produk_id', $data['ukuran_produk_id'])
             ->where('varian', $data['varian'] ?? null)
             ->where('warna', $data['warna'] ?? null)
-            ->where('harga_bebas', $data['harga_bebas'])
             ->where('kartu_ucapan', $data['kartu_ucapan'] ?? null)
             ->first();
 
@@ -110,6 +100,10 @@ class KeranjangController extends Controller
         $keranjang->load('ukuran.produk');
         $produk = $keranjang->ukuran->produk;
 
+        if (! $produk || $produk->trashed()) {
+            return back()->withErrors(['jumlah' => 'Produk ini sudah tidak dijual. Hapus dari keranjang, ya.']);
+        }
+
         $data = $request->validate([
             // Ukuran baru harus milik produk yang sama.
             'ukuran_produk_id' => ['sometimes', Rule::exists('ukuran_produk', 'id')->where('produk_id', $produk->id)],
@@ -118,21 +112,44 @@ class KeranjangController extends Controller
 
         if (isset($data['ukuran_produk_id'])) {
             $keranjang->ukuran_produk_id = $data['ukuran_produk_id'];
-            $keranjang->harga_bebas = null; // ganti ke paket → harga ketikan tidak berlaku lagi
         }
+
+        // Jumlah produk ini di baris keranjang lain (ukuran lain), supaya totalnya tidak melebihi stok.
+        $lain = $request->user()->keranjang()
+            ->whereKeyNot($keranjang->id)
+            ->whereHas('ukuran', fn ($q) => $q->where('produk_id', $produk->id))
+            ->sum('jumlah');
+
+        $jumlah = $keranjang->jumlah;
 
         if (($data['aksi'] ?? null) === 'tambah') {
-            if ($keranjang->jumlah >= $produk->stok) {
-                return back()->with('status', "Stok {$produk->nama_produk} tinggal {$produk->stok}.");
-            }
-            $keranjang->jumlah++;
+            $jumlah++;
         }
 
-        if (($data['aksi'] ?? null) === 'kurang' && $keranjang->jumlah > 1) {
-            $keranjang->jumlah--;
+        if (($data['aksi'] ?? null) === 'kurang' && $jumlah > 1) {
+            $jumlah--;
         }
 
+        if ($lain + $jumlah > $produk->stok) {
+            return back()->with('status', "Stok {$produk->nama_produk} tinggal {$produk->stok} buket.");
+        }
+
+        $keranjang->jumlah = $jumlah;
         $keranjang->save();
+
+        // Ganti ukuran bisa menghasilkan dua baris kembar → gabung supaya tidak tampil dobel.
+        $kembar = $request->user()->keranjang()
+            ->whereKeyNot($keranjang->id)
+            ->where('ukuran_produk_id', $keranjang->ukuran_produk_id)
+            ->where('varian', $keranjang->varian)
+            ->where('warna', $keranjang->warna)
+            ->where('kartu_ucapan', $keranjang->kartu_ucapan)
+            ->first();
+
+        if ($kembar && $kembar->jumlah + $keranjang->jumlah <= $produk->stok) {
+            $kembar->increment('jumlah', $keranjang->jumlah);
+            $keranjang->delete();
+        }
 
         return back();
     }

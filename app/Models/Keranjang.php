@@ -9,7 +9,7 @@ class Keranjang extends Model
 {
     protected $table = 'keranjang';
 
-    protected $fillable = ['user_id', 'ukuran_produk_id', 'jumlah', 'varian', 'warna', 'kartu_ucapan', 'harga_bebas'];
+    protected $fillable = ['user_id', 'ukuran_produk_id', 'jumlah', 'varian', 'warna', 'kartu_ucapan'];
 
     public function ukuran(): BelongsTo
     {
@@ -21,15 +21,15 @@ class Keranjang extends Model
         return $this->harga_satuan * $this->jumlah;
     }
 
-    /** Harga 1 buket: harga ketikan pelanggan (Bucket Snack "harga lain") atau harga ukuran. */
+    /** Harga 1 buket = harga ukuran yang dipilih. */
     public function getHargaSatuanAttribute(): int
     {
-        return $this->harga_bebas ?? $this->ukuran->harga;
+        return $this->ukuran->harga;
     }
 
     /** Nama ukuran untuk tampilan & detail pesanan. */
     public function getNamaUkuranAttribute(): string
     {
-        return $this->harga_bebas ? 'Harga pilihan' : $this->ukuran->nama_ukuran;
+        return $this->ukuran->nama_ukuran;
     }
 }

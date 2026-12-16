@@ -14,6 +14,7 @@
     <form method="POST" action="{{ route('register.store') }}" class="flex flex-col gap-3" novalidate>
         @csrf
 
+        {{-- Aturan isian ada di server (App\Support\AturanAkun); pesan muncul kalau isian salah. --}}
         @foreach ([['name', 'text', 'Nama Lengkap', 'name'], ['username', 'text', 'Username', 'username'], ['email', 'email', 'Email', 'email']] as [$kolom, $tipe, $teks, $auto])
             <div class="flex flex-col gap-1">
                 <label for="{{ $kolom }}" class="sr-only">{{ $teks }}</label>
@@ -26,7 +27,7 @@
 
         <div class="flex flex-col gap-1">
             <label for="password" class="sr-only">Password</label>
-            <x-password id="password" placeholder="Password" autocomplete="new-password" required />
+            <x-password id="password" placeholder="Password (minimal 8 karakter)" autocomplete="new-password" required />
             @error('password') <span class="field-error">{{ $message }}</span> @enderror
         </div>
 

@@ -58,13 +58,12 @@ class PricelistSeeder extends Seeder
 
         // Bucket Snack: paket + "harga lain" (ketik sendiri, minimal Rp50.000)
         $data[] = ['bucket-snack', 'Bucket Snack', 'Buket Snack', null,
-            'Isi snack menyesuaikan harga yang dipilih. Pilih paket atau ketik harga sendiri (minimal Rp50.000). Tulis snack favorit di catatan saat checkout.', null, [
+            'Isi snack menyesuaikan harga yang dipilih. Pilih paket sesuai budget. Tulis snack favorit di catatan saat checkout. Mau harga lain? Pesan lewat Request Custom.', null, [
             ['Paket 50rb', 50000, null],
             ['Paket 100rb', 100000, null],
             ['Paket 150rb', 150000, null],
             ['Paket 200rb', 200000, null],
         ]];
-        $hargaBebas = ['bucket-snack' => 50000];
 
         foreach ($data as [$slug, $nama, $kategori, $gambar, $deskripsi, $varian, $ukuran]) {
             $kat = Kategori::firstOrCreate(['slug' => Str::slug($kategori)], ['nama_kategori' => $kategori]);
@@ -76,9 +75,7 @@ class PricelistSeeder extends Seeder
                 'deskripsi'      => $deskripsi,
                 'varian_judul'   => $varian[0] ?? null,
                 'varian_pilihan' => $varian[1] ?? null,
-                'harga_bebas_min' => $hargaBebas[$slug] ?? null,
                 'stok'           => $produk->exists ? $produk->stok : 10,
-                'aktif'          => true,
                 'deleted_at'     => null,
             ])->save();
 
@@ -90,14 +87,14 @@ class PricelistSeeder extends Seeder
             $dipakai = [];
             foreach ($ukuran as [$namaUkuran, $harga, $ket]) {
                 $u = $produk->ukuran()->firstOrNew(['nama_ukuran' => $namaUkuran]);
-                $u->forceFill(['harga' => $harga, 'keterangan' => $ket, 'label' => null, 'detail' => null])->save();
+                $u->forceFill(['harga' => $harga, 'keterangan' => $ket])->save();
                 $dipakai[] = $u->id;
             }
             \App\Models\UkuranProduk::where('produk_id', $produk->id)->whereNotIn('id', $dipakai)->delete();
         }
 
-        // Produk lama "Bucket Uang" sudah dipecah jadi 3 model → disembunyikan dari katalog.
-        Produk::where('slug', 'bucket-uang')->update(['aktif' => false]);
+        // Produk lama "Bucket Uang" sudah dipecah jadi 3 model → dihapus-lunak, tidak tampil di katalog.
+        Produk::where('slug', 'bucket-uang')->delete();
     }
 
 

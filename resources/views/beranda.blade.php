@@ -3,7 +3,7 @@
 @section('title', 'Beranda')
 
 @php
-    $wa = 'https://wa.me/6283184710305?text=' . urlencode('Halo @bucket.imy, saya mau tanya soal bucket bunga.');
+    $wa = \App\Models\Pengaturan::waLink('Halo @bucket.imy, saya mau tanya soal bucket bunga.');
 
     $keunggulan = [
         ['bi-flower2', '100% Handmade', 'Dibuat secara detail dan penuh ketelitian.'],
@@ -13,7 +13,7 @@
 
     $profil = [
         ['bi-geo-alt', '#FBEAEE', 'Lokasi & Area Layanan',
-            'Toko kami berlokasi di Jl. Tridaya Barat, Karanganyar, Indramayu. Melayani pengiriman buket ke seluruh wilayah Indramayu dan sekitarnya dengan pengemasan yang aman.'],
+            'Toko kami berlokasi di ' . e(\App\Models\Pengaturan::alamat()) . '. Melayani pengiriman buket ke seluruh wilayah Indramayu dan sekitarnya dengan pengemasan yang aman.'],
         ['bi-clock', '#DDEFD9', 'Jam Operasional',
             'Kami siap merespons kebutuhan hadiah Anda setiap hari:<br><strong>Senin – Sabtu:</strong> 08.00 – 19.00 WIB.<br>Pesanan mendesak (urgent) dapat dikoordinasikan langsung via chat.'],
         ['bi-camera', '#FBEAEE', 'Jaminan Mutu & Transparansi',
@@ -161,7 +161,7 @@
 <section id="tentang-kami" class="bg-blush-100 py-18">
     <div class="wrap">
         <p class="mb-2 text-center text-[11px] font-semibold tracking-[.12em] text-maroon">PROFIL STORE</p>
-        <h2 class="mb-3 text-center font-serif text-[26px] font-medium sm:text-[32px]">Mengenal Lebih Dekat <em class="text-maroon">@bucket.imy</em></h2>
+        <h2 class="mb-3 text-center font-serif text-[26px] font-medium sm:text-[32px]">Mengenal Lebih Dekat @bucket.imy</h2>
         <p class="mx-auto mb-8 max-w-[600px] text-center text-sm leading-relaxed text-ink-soft">
             Berawal dari kecintaan tulus pada seni merangkai flora, kami mendedikasikan setiap tangkai
             dan kelopak untuk mewakili perasaan Anda. Bunga kami dipilih dan dirawat segar setiap hari,
@@ -186,7 +186,7 @@
 {{-- ===== MENGAPA MEMILIH ===== --}}
 <section class="py-18">
     <div class="wrap">
-        <h2 class="mb-3 font-serif text-[26px] font-medium sm:text-[32px]">Mengapa Memilih <em class="text-maroon">@bucket.imy?</em></h2>
+        <h2 class="mb-3 font-serif text-[26px] font-medium sm:text-[32px]">Mengapa Memilih @bucket.imy?</h2>
 
         <div class="mt-2 grid gap-5.5 sm:grid-cols-2 lg:grid-cols-4">
             @foreach ($alasan as [$icon, $judul, $teks])
@@ -223,8 +223,7 @@
         </div>
     </div>
 </section>
-
-{{-- ===== TESTIMONI TERBARU ===== --}}
+{{-- ===== Testimoni Terbaru ===== --}}
 @php
     $ulasan = \App\Models\Testimoni::with(['user', 'pesanan.detailPesanan'])
         ->whereNotNull('isi_testimoni')->where('isi_testimoni', '!=', '')
@@ -332,21 +331,20 @@
 {{-- ===== AJAKAN CHAT ===== --}}
 <section class="pt-6 pb-18">
     <div class="wrap">
-        <div class="relative flex flex-wrap items-center justify-between gap-6 overflow-hidden rounded-2xl bg-blush-200 px-5.5 py-7 sm:p-11">
+        <div class="relative flex flex-wrap items-center justify-between gap-5 overflow-hidden rounded-2xl bg-blush-200 px-5.5 py-6 sm:px-9 sm:py-7.5">
             {{-- hiasan belah ketupat di kanan --}}
-            <span aria-hidden="true" class="absolute top-1/2 -right-7.5 hidden size-27.5 -translate-y-1/2 rotate-45 rounded-lg bg-[#F4D3DA] opacity-70 lg:block"></span>
+            <span aria-hidden="true" class="absolute top-1/2 -right-6 hidden size-22 -translate-y-1/2 rotate-45 rounded-lg bg-[#F4D3DA] opacity-70 lg:block"></span>
 
             <div>
-                <p class="mb-2 text-[11px] font-semibold tracking-[.12em] text-maroon">DISKUSI BEBAS BIAYA</p>
-                <h2 class="mb-2.5 font-serif text-[26px] font-medium">Punya Rencana Hadiah Khusus?</h2>
-                <p class="max-w-[470px] text-sm leading-relaxed text-ink-soft">
+                <p class="mb-1.5 text-[10.5px] font-semibold tracking-[.12em] text-maroon">DISKUSI BEBAS BIAYA</p>
+                <h2 class="mb-2 font-serif text-[21px] font-medium sm:text-[22px]">Punya Rencana Hadiah Khusus?</h2>
+                <p class="max-w-[560px] text-[13px] leading-relaxed text-ink-soft">
                     Hubungi kami langsung via WhatsApp untuk diskusi cepat, tanya ketersediaan stok bunga
                     hari ini, atau sekadar bertukar ide konsep buket Anda.
                 </p>
             </div>
             <div class="relative z-10 flex items-center gap-3.5 sm:ml-auto">
-                <a href="{{ $wa }}" target="_blank" rel="noopener noreferrer" class="btn btn-primary min-h-10 px-5.5 text-[13px]">
-                    <i class="bi bi-chat-square-text"></i> Chat Sekarang
+                <a href="{{ $wa }}" target="_blank" rel="noopener noreferrer" class="btn btn-primary min-h-9 px-4.5 text-[12.5px]">Chat Sekarang
                 </a>
                 <small class="text-[11px] text-muted">Respon dalam &lt; 15 menit</small>
             </div>

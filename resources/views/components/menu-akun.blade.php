@@ -29,7 +29,7 @@
                 [url('/pesanan'), 'bi-bag', 'Pesanan Saya', 'Status dan riwayat pesanan', $pesananAktif],
                 [route('custom.riwayat'), 'bi-stars', 'Request Custom', 'Riwayat dan status request', 0],
                 [route('akun.edit'), 'bi-person', 'Pengaturan Akun', 'Edit profil dan ganti kata sandi', 0],
-                ['https://wa.me/6283184710305', 'bi-chat', 'Bantuan', 'Chat admin via WhatsApp', 0],
+                [\App\Models\Pengaturan::waLink(), 'bi-chat', 'Bantuan', 'Chat admin via WhatsApp', 0],
             ];
         @endphp
         @foreach ($menuAkun as [$href, $ikon, $judul, $ket, $angka])

@@ -99,13 +99,19 @@ class Custom extends Model
             && (! $this->pesanan || $this->pesanan->status_pesanan === 'dibatalkan');
     }
 
+    /** Sapaan awal ke pelanggan (isi awal form balas di dashboard + link wa.me). */
+    public function getPesanAwalAttribute(): string
+    {
+        return "Halo {$this->nama_pemesan}, kami dari @bucket.imy mau menindaklanjuti request custom #{$this->id} ({$this->jenis_bucket}).";
+    }
+
     /** Link wa.me ke pelanggan dengan sapaan awal. */
     public function getLinkWaAttribute(): string
     {
         $no = preg_replace('/\D/', '', $this->no_whatsapp);
         if (str_starts_with($no, '0')) $no = '62' . substr($no, 1);
 
-        return "https://wa.me/{$no}?text=" . urlencode("Halo {$this->nama_pemesan}, kami dari @bucket.imy mau menindaklanjuti request custom #{$this->id} ({$this->jenis_bucket}).");
+        return "https://wa.me/{$no}?text=" . urlencode($this->pesan_awal);
     }
 
     public function getFotoReferensiUrlAttribute(): ?string

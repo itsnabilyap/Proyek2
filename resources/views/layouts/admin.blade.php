@@ -25,7 +25,7 @@
     // Data Pesanan: yang perlu dirangkai + request custom yang belum dibalas
     $badgePesanan = \App\Models\Pesanan::where('status_pesanan', 'dirangkai')->count()
         + \App\Models\Custom::where('status', 'baru')->count();
-    $badgeProduk  = \App\Models\Produk::where('aktif', true)->where('stok', '<', 5)->count();
+    $badgeProduk  = \App\Models\Produk::where('stok', '<', 5)->count();
 
     // [nama route, label, badge]
     $menu = [
@@ -33,9 +33,15 @@
         ['admin.pesanan.index',      'Data Pesanan',       $badgePesanan],
         ['admin.produk.index',       'Katalog Produk',     $badgeProduk],
         ['admin.pelanggan.index',    'Data Pelanggan',     0],
-        ['admin.laporan.index',      'Laporan',            0],
         ['admin.pengaturan.index',   'Pengaturan',         0],
     ];
+    // Laporan & Pengeluaran: khusus owner, tampil sebelum Pengaturan
+    if (auth()->user()?->role === 'owner') {
+        array_splice($menu, 4, 0, [
+            ['admin.laporan.index',     'Laporan',     0],
+            ['admin.pengeluaran.index', 'Pengeluaran', 0],
+        ]);
+    }
 
     $inisial = collect(explode(' ', $user->name))->take(2)->map(fn ($k) => mb_substr($k, 0, 1))->implode('');
 @endphp
@@ -46,12 +52,19 @@
          lg:left-auto penting: sticky + left-0 membuat sidebar tetap 'nempel' di layar walau sudah digeser keluar.
          Tablet/HP: jadi laci dari kiri, dibuka tombol hamburger (body.sidebar-buka). --}}
     <aside id="sidebar"
-           class="fixed inset-y-0 left-0 z-60 flex print:hidden h-screen w-60 shrink-0 -translate-x-full flex-col bg-sidebar px-4 pt-7 pb-4 text-white shadow-[0_0_40px_rgb(42_26_30/0.3)] transition-[translate,margin] duration-250
+           class="fixed inset-y-0 left-0 z-60 flex print:hidden h-screen w-60 shrink-0 -translate-x-full flex-col bg-sidebar px-4 pt-4 pb-4 text-white shadow-[0_0_40px_rgb(42_26_30/0.3)] transition-[translate,margin] duration-250
                   in-[.sidebar-buka]:translate-x-0
                   lg:sticky lg:top-0 lg:left-auto lg:translate-x-0 lg:shadow-none lg:in-[.sidebar-tutup]:-ml-60">
-        <div class="flex flex-col gap-0.5 px-2.5 pb-6">
-            <strong class="font-serif text-2xl font-medium">@bucket.imy</strong>
-            <span class="text-[11px] tracking-[2px] text-white/70 uppercase">{{ $judulRole }}</span>
+        <div class="flex items-start justify-between gap-2 pb-6 pl-2.5">
+            <div class="flex min-w-0 flex-col gap-0.5">
+                <strong class="font-serif text-2xl font-medium">@bucket.imy</strong>
+                <span class="text-[11px] tracking-[2px] text-white/70 uppercase">{{ $judulRole }}</span>
+            </div>
+            {{-- Tutup sidebar dari dalam sidebar (tetap terlihat walau halaman sudah di-scroll) --}}
+            <button type="button" id="tutupSidebar" aria-label="Tutup menu" aria-controls="sidebar" title="Tutup menu"
+                    class="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-lg bg-white/10 text-white/85 transition-colors hover:bg-white/20 hover:text-white focus-visible:ring-2 focus-visible:ring-white/50 focus-visible:outline-none">
+                <i class="bi bi-chevron-double-left text-base"></i>
+            </button>
         </div>
 
         <nav class="flex flex-1 flex-col gap-1 overflow-y-auto">
@@ -59,7 +72,6 @@
                 @php $aktif = Route::has($nama) && request()->routeIs(str_replace('.index', '', $nama) . '*'); @endphp
                 <a href="{{ Route::has($nama) ? route($nama) : '#' }}" @if ($aktif) aria-current="page" @endif
                    class="group flex items-center gap-3 rounded-xl px-3.5 py-3 text-sm text-white/90 hover:bg-white/10 aria-[current=page]:bg-white aria-[current=page]:font-semibold aria-[current=page]:text-wine">
-                    <span class="size-1.5 shrink-0 rounded-full bg-white/35 group-aria-[current=page]:bg-[#F2A7B6]"></span>
                     <span class="flex-1">{{ $label }}</span>
                     @if ($badge > 0)
                         <span class="flex h-5.5 min-w-5.5 items-center justify-center rounded-full bg-blush px-1.5 text-xs font-bold text-wine">{{ $badge }}</span>
@@ -142,6 +154,18 @@
         });
 
         document.querySelector('[data-tutup-sidebar]').addEventListener('click', () => { body.classList.remove('sidebar-buka'); sinkron(); });
+
+        // Tombol « di dalam sidebar: selalu menutup (laci di HP, geser keluar di laptop)
+        document.getElementById('tutupSidebar').addEventListener('click', () => {
+            if (kecil.matches) {
+                body.classList.remove('sidebar-buka');
+            } else {
+                body.classList.add('sidebar-tutup');
+                try { localStorage.setItem('sidebar', 'tutup'); } catch (e) {}
+            }
+            sinkron();
+            tombol.focus({ preventScroll: true });
+        });
         document.addEventListener('keydown', e => {
             if (e.key === 'Escape' && body.classList.contains('sidebar-buka')) { body.classList.remove('sidebar-buka'); sinkron(); tombol.focus(); }
         });

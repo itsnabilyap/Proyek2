@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\DetailPesanan;
+use App\Models\Pengeluaran;
 use App\Models\Pesanan;
 use Carbon\CarbonPeriod;
 use Illuminate\Http\Request;
@@ -20,13 +21,7 @@ class LaporanController extends Controller
     /** Pesanan yang dihitung sebagai penjualan (sudah dibayar, tidak batal). */
     public const LUNAS = ['dirangkai', 'siap_diambil', 'siap_dikirim', 'dikirim', 'selesai'];
 
-    public const PERIODE = [
-        'hari_ini'   => 'Hari ini',
-        '7hari'      => '7 hari terakhir',
-        'bulan_ini'  => 'Bulan ini',
-        'bulan_lalu' => 'Bulan lalu',
-        'tahun_ini'  => 'Tahun ini',
-    ];
+    public const PERIODE = \App\Support\Periode::PILIHAN;
 
     public function index(Request $request): View
     {
@@ -46,6 +41,13 @@ class LaporanController extends Controller
             $tulis = fn (array $baris) => fputcsv($f, $baris, ';');
 
             $tulis(['Laporan Penjualan', $dari->format('d/m/Y') . ' - ' . $sampai->format('d/m/Y')]);
+            $tulis([]);
+
+            $pendapatan = (int) Pesanan::whereIn('status_pesanan', self::LUNAS)->whereBetween('created_at', [$dari, $sampai])->sum('total_harga');
+            $pengeluaran = (int) Pengeluaran::whereBetween('tanggal', [$dari->toDateTimeString(), $sampai->toDateTimeString()])->sum('nominal');
+            $tulis(['Pendapatan', $pendapatan]);
+            $tulis(['Pengeluaran', $pengeluaran]);
+            $tulis(['Laba bersih', $pendapatan - $pengeluaran]);
             $tulis([]);
 
             $tulis(['No. Pesanan', 'Tanggal', 'Pelanggan', 'Produk', 'Cara Terima', 'Pembayaran', 'Subtotal', 'Ongkir', 'Total', 'Status']);
@@ -91,6 +93,12 @@ class LaporanController extends Controller
             'perubahan'  => $pendapatanLalu ? round(($pendapatan - $pendapatanLalu) / $pendapatanLalu * 100) : null,
         ];
 
+        // Pengeluaran toko di periode yang sama (jam ikut, aman untuk MySQL & SQLite)
+        $keluar = Pengeluaran::whereBetween('tanggal', [$dari->toDateTimeString(), $sampai->toDateTimeString()]);
+        $ringkas['pengeluaran'] = (int) (clone $keluar)->sum('nominal');
+        $ringkas['catatan']     = (clone $keluar)->count();
+        $ringkas['laba']        = $pendapatan - $ringkas['pengeluaran'];
+
         // Grafik: per hari (≤ 62 hari) atau per bulan (lebih panjang)
         $perBulan = $hari > 62;
         $format = $perBulan ? 'Y-m' : 'Y-m-d';
@@ -98,11 +106,21 @@ class LaporanController extends Controller
             ->groupBy(fn ($p) => $p->created_at->format($format))
             ->map->sum('total_harga');
 
+        $transaksiHarian = (clone $lunas)->get(['created_at'])
+            ->groupBy(fn ($p) => $p->created_at->format($format))
+            ->map->count();
+
+        $keluarPer = (clone $keluar)->get(['tanggal', 'nominal'])
+            ->groupBy(fn ($p) => $p->tanggal->format($format))
+            ->map->sum('nominal');
+
         $grafik = collect(CarbonPeriod::create($perBulan ? $dari->copy()->startOfMonth() : $dari->copy(), $perBulan ? '1 month' : '1 day', $sampai))
             ->map(fn ($t) => [
-                'label'  => $perBulan ? $t->translatedFormat('M y') : $t->translatedFormat('j M'),
-                'lengkap' => $perBulan ? $t->translatedFormat('F Y') : $t->translatedFormat('j F Y'),
-                'nilai'  => (int) ($harian[$t->format($format)] ?? 0),
+                'label'     => $perBulan ? $t->translatedFormat('M y') : $t->translatedFormat('j M'),
+                'lengkap'   => $perBulan ? $t->translatedFormat('F Y') : $t->translatedFormat('j F Y'),
+                'nilai'     => (int) ($harian[$t->format($format)] ?? 0),
+                'keluar'    => (int) ($keluarPer[$t->format($format)] ?? 0),
+                'transaksi' => (int) ($transaksiHarian[$t->format($format)] ?? 0),
             ])
             ->unique('label')->values();
 
@@ -133,28 +151,6 @@ class LaporanController extends Controller
     /** @return array{Carbon, Carbon, string} [dari 00:00, sampai 23:59, kunci periode atau 'custom'] */
     private function periode(Request $r): array
     {
-        if ($r->filled('dari') || $r->filled('sampai')) {
-            $r->validate([
-                'dari'   => ['required', 'date'],
-                'sampai' => ['required', 'date', 'after_or_equal:dari'],
-            ], [
-                'sampai.after_or_equal' => 'Tanggal "sampai" tidak boleh sebelum tanggal "dari".',
-            ]);
-
-            return [Carbon::parse($r->query('dari'))->startOfDay(), Carbon::parse($r->query('sampai'))->endOfDay(), 'custom'];
-        }
-
-        $kunci = array_key_exists($r->query('periode'), self::PERIODE) ? $r->query('periode') : 'bulan_ini';
-        $hariIni = today();
-
-        [$dari, $sampai] = match ($kunci) {
-            'hari_ini'   => [$hariIni->copy(), $hariIni->copy()],
-            '7hari'      => [$hariIni->copy()->subDays(6), $hariIni->copy()],
-            'bulan_lalu' => [$hariIni->copy()->subMonthNoOverflow()->startOfMonth(), $hariIni->copy()->subMonthNoOverflow()->endOfMonth()],
-            'tahun_ini'  => [$hariIni->copy()->startOfYear(), $hariIni->copy()],
-            default      => [$hariIni->copy()->startOfMonth(), $hariIni->copy()],
-        };
-
-        return [$dari->startOfDay(), $sampai->endOfDay(), $kunci];
+        return \App\Support\Periode::dari($r);   // dipakai bersama halaman Pengeluaran
     }
 }

@@ -68,6 +68,13 @@ return [
     'timezone' => 'Asia/Jakarta',
 
     /*
+    | Hosting tanpa cron (InfinityFree): true = tugas terjadwal (cek pembayaran,
+    | batalkan pesanan kedaluwarsa, WA pengingat) dijalankan saat website dibuka.
+    | Di laptop biarkan false dan pakai "php artisan schedule:work".
+    */
+    'tugas_saat_dibuka' => (bool) env('TUGAS_SAAT_DIBUKA', false),
+
+    /*
     |--------------------------------------------------------------------------
     | Application Locale Configuration
     |--------------------------------------------------------------------------

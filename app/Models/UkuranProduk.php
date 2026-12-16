@@ -9,16 +9,18 @@ class UkuranProduk extends Model
 {
     protected $table = 'ukuran_produk';
 
-    protected $fillable = ['produk_id', 'nama_ukuran', 'label', 'harga', 'keterangan', 'detail'];
+    protected $fillable = ['produk_id', 'nama_ukuran', 'harga', 'keterangan'];
 
     protected function casts(): array
     {
-        return ['harga' => 'integer', 'detail' => 'array'];
+        return ['harga' => 'integer'];
     }
 
     public function produk(): BelongsTo
     {
-        return $this->belongsTo(Produk::class);
+        // withTrashed: produk yang dihapus admin tetap ketemu, supaya keranjang bisa menampilkan
+        // "sudah tidak dijual" dan pelanggan bisa menghapusnya (bukan error 500).
+        return $this->belongsTo(Produk::class)->withTrashed();
     }
 
 }

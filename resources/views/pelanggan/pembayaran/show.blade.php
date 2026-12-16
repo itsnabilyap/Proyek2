@@ -9,7 +9,12 @@
     $qris = $pembayaran->metode === 'qris';
     $kurir = \App\Models\Pesanan::KURIR[$pesanan->layanan_kurir] ?? null;
     $hpTampil = trim(preg_replace('/(\d{4})(?=\d)/', '$1 ', $pesanan->no_whatsapp));
-    $wa = 'https://wa.me/6283184710305?text=' . urlencode("Halo @bucket.imy, saya ada kendala pembayaran pesanan {$pesanan->kode_pesanan}.");
+    $wa = \App\Models\Pengaturan::waLink("Halo @bucket.imy, saya ada kendala pembayaran pesanan {$pesanan->kode_pesanan}.");
+
+    // Tagihan lama bisa saja belum punya batas waktu → tampilkan 24 jam sejak dibuat.
+    $batasBayar = $pembayaran->kedaluwarsa_pada ?? $pembayaran->created_at->copy()->addDay();
+    $va = (string) $pembayaran->nomor_va;
+    $vaTampil = $va !== '' ? trim(chunk_split($va, 4, ' ')) : 'Belum tersedia';
 
     $kartu = 'flex flex-col gap-4.5 rounded-[22px] border border-line-soft bg-white p-5 shadow-[0_20px_44px_-34px_rgb(94_38_51/0.35)] sm:px-7 sm:py-6.5';
     $judulKartu = 'text-lg font-semibold';
@@ -32,7 +37,11 @@
     <div class="mb-5.5">
         <p role="timer" class="inline-flex items-center gap-2.5 rounded-full border border-[#F2C9C6] bg-danger-soft px-4.5 py-2.5 text-sm font-semibold text-danger">
             <span class="size-2 rounded-full bg-danger"></span> Sisa Waktu Pembayaran:
-            <strong id="countdown" data-deadline="{{ $pembayaran->kedaluwarsa_pada->toIso8601String() }}" class="font-mono text-base tracking-wider">--:--:--</strong>
+            <strong id="countdown" data-deadline="{{ $batasBayar->toIso8601String() }}" class="font-mono text-base tracking-wider">--:--:--</strong>
+        </p>
+        <p id="kedaluwarsa" hidden class="mt-2.5 rounded-[10px] bg-danger-soft px-3.5 py-2.5 text-sm font-semibold text-danger">
+            Waktu pembayaran habis. <a href="{{ route('pembayaran.show', $pesanan) }}" class="underline">Muat ulang halaman</a>
+            untuk melihat status terbaru, atau hubungi admin lewat WhatsApp.
         </p>
     </div>
 
@@ -88,17 +97,19 @@
                         <span class="{{ $tagOk }}">Otomatis Dicek</span>
                     </div>
 
-                    @foreach ([['NOMOR VIRTUAL ACCOUNT', trim(chunk_split($pembayaran->nomor_va, 4, ' ')), $pembayaran->nomor_va, 'Salin Nomor', true],
-                               ['TOTAL NOMINAL TAGIHAN', $rupiah($pembayaran->jumlah), $pembayaran->jumlah, 'Salin Nominal', false]] as [$judul, $tampil, $salin, $tombol, $va])
+                    @foreach ([['NOMOR VIRTUAL ACCOUNT', $vaTampil, $va, 'Salin Nomor', true],
+                               ['TOTAL NOMINAL TAGIHAN', $rupiah($pembayaran->jumlah), $pembayaran->jumlah, 'Salin Nominal', false]] as [$judul, $tampil, $salin, $tombol, $vaSaja])
                         {{-- Angka + tombol salin sebaris. Kalau kolomnya sempit (HP, tablet 768–1023px) tombol turun ke bawah --}}
                         <div class="{{ $kotakAbu }} flex items-center justify-between gap-3 px-5 py-4.5 max-sm:flex-wrap md:max-lg:flex-wrap">
                             <div class="min-w-0">
                                 <small class="mb-1 block text-xs font-semibold tracking-wider text-muted">{{ $judul }}</small>
-                                <strong @class(['block font-mono text-lg tracking-wide whitespace-nowrap lg:text-lg xl:text-[22px]' => $va, 'text-[22px] text-maroon sm:text-[28px]' => ! $va])>{{ $tampil }}</strong>
+                                <strong @class(['block font-mono text-lg tracking-wide whitespace-nowrap lg:text-lg xl:text-[22px]' => $vaSaja, 'text-[22px] text-maroon sm:text-[28px]' => ! $vaSaja])>{{ $tampil }}</strong>
                             </div>
-                            <button type="button" data-salin="{{ $salin }}" class="{{ $btnGaris }} shrink-0">
-                                <i class="bi bi-copy"></i> <span>{{ $tombol }}</span>
-                            </button>
+                            @if (filled($salin))
+                                <button type="button" data-salin="{{ $salin }}" class="{{ $btnGaris }} shrink-0">
+                                    <i class="bi bi-copy"></i> <span>{{ $tombol }}</span>
+                                </button>
+                            @endif
                         </div>
                     @endforeach
 
@@ -142,7 +153,7 @@
                         <div class="{{ $infoBox }} sm:col-span-2">
                             <small class="text-xs text-muted">Lokasi Toko</small>
                             <strong class="text-sm">Atelier @bucket.imy</strong>
-                            <span class="text-[12.5px] text-muted">Jl. Tridaya Barat, Karanganyar, Kec. Indramayu, Kabupaten Indramayu, Jawa Barat 45213</span>
+                            <span class="text-[12.5px] text-muted">{{ \App\Models\Pengaturan::alamat() }}</span>
                         </div>
                     @else
                         <div class="{{ $infoBox }}">
@@ -204,7 +215,7 @@
                     @if ($pickup)
                         <div class="flex justify-between gap-3"><dt class="text-muted">Biaya Penjemputan (Pick Up)</dt><dd class="font-semibold text-ok">Gratis (Rp0)</dd></div>
                     @else
-                        <div class="flex justify-between gap-3"><dt class="text-muted">Ongkos Kurir ({{ $pesanan->layanan_kurir === 'mobil' ? 'Mobil' : 'Motor' }})</dt><dd class="font-semibold">{{ $rupiah($pesanan->ongkir) }}</dd></div>
+                        <div class="flex justify-between gap-3"><dt class="text-muted">Ongkos Kurir ({{ $pesanan->layanan_kurir === 'mobil' ? 'Mobil' : 'Motor' }}{{ $pesanan->jarak_km ? ' · ' . number_format($pesanan->jarak_km, 1, ',', '.') . ' km' : '' }})</dt><dd class="font-semibold">{{ $rupiah($pesanan->ongkir) }}</dd></div>
                     @endif
                     <div class="flex justify-between gap-3"><dt class="text-muted">Kartu Ucapan &amp; Pita</dt><dd class="font-semibold text-ok">Gratis (Rp0)</dd></div>
                 </dl>
@@ -244,7 +255,7 @@
 
                 <form method="POST" action="{{ route('pembayaran.cek', $pesanan) }}">
                     @csrf
-                    <button type="submit" class="btn btn-lg btn-primary w-full shadow-btn">Saya Sudah Bayar / Cek Status</button>
+                    <button type="submit" class="btn btn-lg btn-primary w-full shadow-btn">Saya Sudah Bayar / Cek Status <i class="bi bi-arrow-right"></i></button>
                 </form>
             </aside>
 
@@ -264,13 +275,19 @@
     // Hitung mundur
     (() => {
         const el = document.getElementById('countdown');
+        const info = document.getElementById('kedaluwarsa');
         const batas = new Date(el.dataset.deadline).getTime();
         const dua = n => String(n).padStart(2, '0');
 
         const tick = () => {
             const sisa = Math.max(0, Math.floor((batas - Date.now()) / 1000));
             el.textContent = `${dua(Math.floor(sisa / 3600))}:${dua(Math.floor(sisa % 3600 / 60))}:${dua(sisa % 60)}`;
-            if (sisa === 0) { clearInterval(timer); location.reload(); }
+
+            // Habis: tampilkan pemberitahuan, jangan reload otomatis (dulu reload tiap detik).
+            if (sisa === 0) {
+                clearInterval(timer);
+                info?.removeAttribute('hidden');
+            }
         };
         const timer = setInterval(tick, 1000);
         tick();

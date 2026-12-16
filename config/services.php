@@ -35,6 +35,23 @@ return [
         ],
     ],
 
+    // Peta & jarak untuk ongkir kurir (geoapify.com). TOKO_LAT/LNG = titik atelier.
+    'geoapify' => [
+        'key'      => env('GEOAPIFY_KEY'),        // dipakai server: cari alamat & jarak
+        'peta_key' => env('GEOAPIFY_PETA_KEY'),   // opsional: kunci khusus gambar peta (terlihat di browser)
+        'base_url' => env('GEOAPIFY_BASE_URL', 'https://api.geoapify.com'),
+        'toko_lat' => env('TOKO_LAT', -6.3276),
+        'toko_lng' => env('TOKO_LNG', 108.3249),
+    ],
+
+    // WhatsApp otomatis lewat kirimi.id (isi di .env, jangan di sini)
+    'kirimi' => [
+        'user_code' => env('KIRIMI_USER_CODE'),
+        'secret'    => env('KIRIMI_SECRET'),
+        'device_id' => env('KIRIMI_DEVICE_ID'),
+        'base_url'  => env('KIRIMI_BASE_URL', 'https://api.kirimi.id'),
+    ],
+
     'midtrans' => [
         'server_key' => env('MIDTRANS_SERVER_KEY'),
         'client_key' => env('MIDTRANS_CLIENT_KEY'),

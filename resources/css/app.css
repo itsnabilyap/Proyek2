@@ -62,6 +62,12 @@
 /* 3. Dasar ------------------------------------------------------------------ */
 @layer base {
     html { scroll-behavior: smooth; scroll-padding-top: 90px; }
+    /* Scrollbar halaman disembunyikan, tapi halaman tetap bisa di-scroll (roda mouse, touch, keyboard). */
+    html { scrollbar-width: none; -ms-overflow-style: none; }
+    html::-webkit-scrollbar { display: none; }
+    /* Bawaan browser: fieldset selebar isinya (min-width: min-content). Teks panjang tanpa spasi,
+       mis. nama file foto, bisa membuat halaman melebar di HP. */
+    fieldset { min-width: 0; }
     body { @apply bg-cream font-sans text-ink antialiased; }
     button:not(:disabled), [role="button"], label[for], summary { cursor: pointer; }
     [hidden] { display: none !important; }

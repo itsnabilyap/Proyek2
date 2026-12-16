@@ -6,7 +6,8 @@
     // Tombol ke dashboard hanya untuk admin/owner yang sedang di halaman admin (pelanggan yang nyasar ke /admin → beranda)
     $staff = in_array(rescue(fn () => auth()->user()?->role, null, false), ['admin', 'owner'], true);
     $diAdmin = request()->is('admin*') && $staff;
-    $wa = 'https://wa.me/6283184710305?text=' . urlencode('Halo Admin @bucket.imy, saya menemui kendala saat membuka website (kode ' . trim($__env->yieldContent('kode')) . ').');
+    $pesanWa = 'Halo Admin @bucket.imy, saya menemui kendala saat membuka website (kode ' . trim($__env->yieldContent('kode')) . ').';
+    $wa = rescue(fn () => \App\Models\Pengaturan::waLink($pesanWa), 'https://wa.me/6281513871179?text=' . urlencode($pesanWa));
 @endphp
 <!DOCTYPE html>
 <html lang="id">

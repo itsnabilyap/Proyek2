@@ -16,7 +16,7 @@ class KatalogController extends Controller
             ? $request->query('urut')
             : 'termurah';
 
-        $produk = Produk::aktif()
+        $produk = Produk::query()
             ->with(['kategori', 'ukuran', 'galeri'])
             ->withMin('ukuran as harga_mulai', 'harga')
             ->when($kategoriAktif, fn ($q) => $q->whereHas('kategori', fn ($k) => $k->where('slug', $kategoriAktif)))
@@ -35,16 +35,14 @@ class KatalogController extends Controller
 
     public function show(Produk $produk): View
     {
-        abort_unless($produk->aktif, 404);
-    
         $produk->load(['kategori', 'ukuran', 'galeri']);
 
     
-        $lainnya = Produk::aktif()
+        $lainnya = Produk::query()
             ->whereKeyNot($produk->id)
             ->withMin('ukuran as harga_mulai', 'harga')
             ->inRandomOrder()
-            ->take(3)
+            ->take(4)
             ->get();
     
         return view('pelanggan.katalog.show', compact('produk', 'lainnya'));

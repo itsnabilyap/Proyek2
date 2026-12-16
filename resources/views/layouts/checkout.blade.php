@@ -13,7 +13,7 @@
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
-<body>
+<body class="overflow-x-clip">
 
 {{-- ========== HEADER: logo · langkah 1-2-3 · akun ========== --}}
 <header class="sticky top-0 z-50 flex items-center justify-between gap-6 border-b border-line-soft bg-white px-4 py-3.5 sm:px-7 xl:px-11">
