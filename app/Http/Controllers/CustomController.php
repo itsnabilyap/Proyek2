@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Custom;
 use App\Models\Pengaturan;
+use App\Services\NotifWa;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
@@ -83,6 +84,9 @@ class CustomController extends Controller
 
         $user = $request->user();
         $permintaan = $user->custom()->create($data);
+
+        // Notifikasi ke WhatsApp admin (kalau nomornya diisi di Profil toko).
+        app(NotifWa::class)->customBaru($permintaan);
 
         // Simpan nomor WA ke akun kalau belum ada, supaya berikutnya terisi otomatis.
         if (! $user->no_hp) {

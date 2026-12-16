@@ -40,6 +40,7 @@ class PengaturanController extends Controller
         $data = $r->validate([
             'nama_toko' => ['required', 'string', 'max:60'],
             'telepon'   => ['nullable', 'string', 'max:20'],
+            'wa_admin'  => ['nullable', 'string', 'max:20'],
             'alamat'    => ['nullable', 'string', 'max:255'],
             'logo'      => ['nullable', 'image', 'mimes:png,jpg,jpeg', 'max:2048'],
         ], ['logo.max' => 'Ukuran logo maksimal 2 MB.']);

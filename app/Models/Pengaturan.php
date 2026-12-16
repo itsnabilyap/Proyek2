@@ -17,6 +17,7 @@ class Pengaturan extends Model
     public const BAWAAN = [
         'nama_toko' => '@bucket.imy',
         'telepon'   => '0815-1387-1179',
+        'wa_admin'  => '',
         'alamat'    => 'Jl. Tridaya Barat, Karanganyar, Kec. Indramayu, Kabupaten Indramayu, Jawa Barat 45213',
         'logo'      => null,
         'toko_lat'  => null,
@@ -89,6 +90,14 @@ class Pengaturan extends Model
         ], fn ($p) => $p !== '');
 
         return '+62 ' . implode('-', $potong);
+    }
+
+    /** Nomor WhatsApp admin untuk notifikasi pesanan baru (kosong = tidak dikirim). */
+    public static function waAdmin(): ?string
+    {
+        $nomor = trim((string) self::ambil('wa_admin'));
+
+        return $nomor !== '' ? $nomor : null;
     }
 
     /** Link chat WhatsApp toko, opsional dengan pesan awal. */

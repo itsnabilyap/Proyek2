@@ -33,6 +33,8 @@ class NotifWa
             'Selesaikan pembayaran sebelum *' . $this->jam($this->batasBayar($p)) . '* supaya pesanan tidak batal otomatis:',
             route('pembayaran.show', $p),
         ]));
+
+        $this->kirimAdmin($this->pesanPesananBaru($p));
     }
 
     /** #3 Pembayaran lunas. */
@@ -44,6 +46,16 @@ class NotifWa
             '',
             'Buket kamu mulai dirangkai untuk ' . ($p->metode_pengiriman === 'pickup' ? 'diambil' : 'dikirim') . " {$this->jadwal($p)}.",
             'Pantau statusnya di: ' . route('pesanan.index'),
+        ]));
+
+        $this->kirimAdmin(implode("\n", [
+            '✅ *Pembayaran lunas*',
+            '',
+            "No. pesanan: *{$p->kode_pesanan}*",
+            "Pemesan: {$p->nama_penerima}",
+            'Total: *' . $this->rp($p->total_harga) . '*',
+            'Status: siap dirangkai',
+            'Lihat pesanan: ' . route('admin.pesanan.show', $p),
         ]));
     }
 
@@ -87,6 +99,24 @@ class NotifWa
         ]));
     }
 
+    /** Request custom baru masuk → notifikasi ke WhatsApp admin. */
+    public function customBaru(Custom $c): void
+    {
+        $this->kirimAdmin(implode("\n", array_filter([
+            '🎨 *Request custom baru*',
+            '',
+            "Nama: {$c->nama_pemesan} ({$c->no_whatsapp})",
+            "Jenis: {$c->jenis_bucket}",
+            'Budget: ' . $c->budget_label,
+            'Dibutuhkan: ' . $c->tanggal_dibutuhkan->translatedFormat('d F Y'),
+            $c->tema ? "Warna & tema: {$c->tema}" : null,
+            $c->catatan ? "Catatan: {$c->catatan}" : null,
+            $c->foto_referensi_url ? 'Foto: ' . $c->foto_referensi_url : null,
+            '',
+            'Lihat request: ' . route('admin.pesanan.custom.show', $c),
+        ], fn ($baris) => $baris !== null)));
+    }
+
     /** #5 Pengingat bayar (dikirim langsung, dipakai command scheduler). @return bool terkirim? */
     public function pengingatBayar(Pesanan $p, Carbon $batas): bool
     {
@@ -116,6 +146,38 @@ class NotifWa
     private function kirimNanti(Pesanan $p, string $pesan): void
     {
         $this->kirimi->kirimNanti($this->nomor($p), $pesan);
+    }
+
+    /** Notifikasi ke WhatsApp admin (kalau nomornya diisi di Profil toko). */
+    private function kirimAdmin(string $pesan): void
+    {
+        if ($hp = Pengaturan::waAdmin()) {
+            $this->kirimi->kirimNanti($hp, $pesan);
+        }
+    }
+
+    private function pesanPesananBaru(Pesanan $p): string
+    {
+        $p->loadMissing('detailPesanan');
+        $pengiriman = $p->metode_pengiriman === 'pickup'
+            ? 'Ambil di toko'
+            : (Pesanan::KURIR[$p->layanan_kurir]['nama'] ?? 'Kurir pengiriman');
+
+        return implode("\n", array_filter([
+            '🔔 *Pesanan baru masuk*',
+            '',
+            "No. pesanan: *{$p->kode_pesanan}*",
+            "Pemesan: {$p->nama_penerima} ({$p->no_whatsapp})",
+            'Total: *' . $this->rp($p->total_harga) . '*',
+            "Pengiriman: {$pengiriman}",
+            'Jadwal: ' . $this->jadwal($p),
+            $p->metode_pengiriman === 'pickup' ? null : "Alamat: {$p->alamat}",
+            '',
+            $this->daftarItem($p),
+            '',
+            'Status: menunggu pembayaran',
+            'Lihat pesanan: ' . route('admin.pesanan.show', $p),
+        ], fn ($baris) => $baris !== null));
     }
 
     private function nomor(Pesanan $p): ?string

@@ -94,6 +94,13 @@
             </div>
 
             <label class="isian">
+                <span>No. WhatsApp admin</span>
+                <input type="text" name="wa_admin" value="{{ old('wa_admin', $toko['wa_admin'] ?? '') }}" placeholder="0812-3456-7890" class="input">
+                <small class="text-xs text-muted">Nomor yang menerima notifikasi pesanan baru dan pembayaran masuk. Kosongkan jika tidak ingin notifikasi.</small>
+                @error('wa_admin') <small class="{{ $salah }}" data-error>{{ $message }}</small> @enderror
+            </label>
+
+            <label class="isian">
                 <span>Alamat toko</span>
                 <textarea name="alamat" rows="3" class="input">{{ old('alamat', $toko['alamat']) }}</textarea>
                 <small class="text-xs text-muted">Dipakai di halaman pelanggan (footer, checkout, pembayaran) dan lokasi pengambilan untuk pesanan ambil di toko.</small>
