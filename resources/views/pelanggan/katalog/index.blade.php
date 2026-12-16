@@ -12,7 +12,7 @@
         'kategori' => $kat,
         'urut' => $urut !== 'termurah' ? $urut : null,
     ]));
-    $kartu = 'group flex h-full flex-col overflow-hidden rounded-2xl border border-line-soft bg-white shadow-card transition duration-300 hover:-translate-y-[3px] hover:shadow-lift';
+    $kartu = 'group flex h-full flex-col overflow-hidden rounded-2xl border border-line-soft bg-white shadow-card transition duration-300 hover:-translate-y-[3px] hover:shadow-lift focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-maroon/25';
     $pilKategori = 'absolute top-2 left-2 z-10 rounded-full bg-white/90 px-2 py-0.5 text-[10px] sm:top-3 sm:left-3 sm:px-2.5 sm:py-1 sm:text-[11px] font-semibold text-wine shadow-xs backdrop-blur-xs';
     $chip = 'inline-flex min-h-[38px] items-center justify-center rounded-full border border-line bg-white px-4 text-[13px] font-semibold transition-colors hover:border-maroon hover:bg-blush-50 aria-[current=page]:border-maroon aria-[current=page]:bg-maroon aria-[current=page]:text-white';
 @endphp
@@ -56,11 +56,10 @@
     {{-- HP: 2 kartu sejajar --}}
     <div class="grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-3 xl:grid-cols-4">
         @foreach ($produk as $p)
-            <article class="{{ $kartu }}">
+            <a href="{{ route('katalog.show', $p) }}" class="{{ $kartu }}">
                 {{-- Wadah Gambar: Dikunci rasio 1:1 + overflow-hidden agar semua kartu sama tinggi --}}
                 @php $foto = $p->semua_gambar; @endphp
-                <button type="button" class="relative block aspect-square w-full shrink-0 overflow-hidden bg-blush outline-none focus-visible:ring-4 focus-visible:ring-inset focus-visible:ring-maroon/30"
-                        @if ($foto) data-galeri='@json($foto)' data-judul="{{ $p->nama_produk }}" aria-label="Lihat foto {{ $p->nama_produk }}" @else disabled @endif>
+                <div class="relative block aspect-square w-full shrink-0 overflow-hidden bg-blush">
                     @if ($foto)
                         <img src="{{ $foto[0] }}"
                              alt="{{ $p->nama_produk }}"
@@ -81,7 +80,7 @@
                             <i class="bi bi-images"></i> {{ count($foto) }}
                         </span>
                     @endif
-                </button>
+                </div>
 
                 {{-- Konten Kartu --}}
                 <div class="flex flex-1 flex-col px-3 pt-3 pb-3.5 sm:px-4 sm:pt-4 sm:pb-4.5">
@@ -91,10 +90,10 @@
                     <div class="mt-auto">
                         <small class="block text-[11px] text-muted">{{ $p->labelHarga() }}</small>
                         <strong class="block text-[15px] font-extrabold text-maroon sm:text-lg">{{ $rupiah($p->harga_mulai) }}</strong>
-                        <a href="{{ route('katalog.show', $p) }}" class="btn btn-primary mt-2.5 min-h-9 w-full rounded-full text-xs font-bold sm:mt-3 sm:min-h-10 sm:text-[13px]">{{ $p->stok < 1 ? 'Lihat Detail' : 'Lihat Pilihan' }}</a>
+                        <span class="btn btn-primary mt-2.5 min-h-9 w-full rounded-full text-xs font-bold sm:mt-3 sm:min-h-10 sm:text-[13px]">{{ $p->stok < 1 ? 'Lihat Detail' : 'Lihat Pilihan' }}</span>
                     </div>
                 </div>
-            </article>
+            </a>
         @endforeach
 
         @if ($produk->isEmpty())
