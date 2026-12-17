@@ -7,6 +7,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>@yield('title', 'Checkout') - @bucket.imy</title>
+    <x-favicon />
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,500;0,600;1,500&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap">
@@ -17,7 +18,9 @@
 
 {{-- ========== HEADER: logo · langkah 1-2-3 · akun ========== --}}
 <header class="sticky top-0 z-50 flex items-center justify-between gap-6 border-b border-line-soft bg-white px-4 py-3.5 sm:px-7 xl:px-11">
-    <a href="{{ url('/') }}" class="font-serif text-[22px] font-semibold text-maroon">@bucket.imy</a>
+    <a href="{{ url('/') }}" class="inline-flex shrink-0 items-center" aria-label="@bucket.imy">
+        <img src="{{ asset('images/logo-bucket-imy.png') }}" alt="@bucket.imy" class="h-6 w-auto sm:h-8">
+    </a>
 
     <ol class="hidden items-center gap-2.5 text-sm text-muted md:flex" aria-label="Langkah pemesanan">
         @foreach (['Keranjang', 'Checkout', 'Pembayaran'] as $i => $label)

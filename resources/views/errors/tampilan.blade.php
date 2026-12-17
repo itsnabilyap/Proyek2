@@ -16,6 +16,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="robots" content="noindex">
     <title>@yield('judul') · @bucket.imy</title>
+    <x-favicon />
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,500;0,600;1,500&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
@@ -23,7 +24,9 @@
 </head>
 <body class="bg-kelopak flex min-h-screen flex-col">
     <header class="px-5 py-5 sm:px-10">
-        <a href="{{ $diAdmin ? url('/admin') : url('/') }}" class="font-serif text-[22px] font-semibold text-maroon">@bucket.imy</a>
+        <a href="{{ $diAdmin ? url('/admin') : url('/') }}" class="inline-flex items-center" aria-label="@bucket.imy">
+            <img src="{{ asset('images/logo-bucket-imy.png') }}" alt="@bucket.imy" class="h-6 w-auto sm:h-8">
+        </a>
     </header>
 
     <main class="flex flex-1 items-center justify-center px-5 pb-16">

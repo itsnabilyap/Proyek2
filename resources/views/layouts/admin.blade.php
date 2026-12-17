@@ -6,6 +6,7 @@
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>@yield('title', 'Admin') · @bucket.imy</title>
 
+    <x-favicon />
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
@@ -56,8 +57,8 @@
                   in-[.sidebar-buka]:translate-x-0
                   lg:sticky lg:top-0 lg:left-auto lg:translate-x-0 lg:shadow-none lg:in-[.sidebar-tutup]:-ml-60">
         <div class="flex items-start justify-between gap-2 pb-6 pl-2.5">
-            <div class="flex min-w-0 flex-col gap-0.5">
-                <strong class="font-serif text-2xl font-medium">@bucket.imy</strong>
+            <div class="flex min-w-0 flex-col gap-1.5">
+                <img src="{{ asset('images/logo-bucket-imy-light.png') }}" alt="@bucket.imy" class="h-6 w-auto max-w-full self-start">
                 <span class="text-[11px] tracking-[2px] text-white/70 uppercase">{{ $judulRole }}</span>
             </div>
             {{-- Tutup sidebar dari dalam sidebar (tetap terlihat walau halaman sudah di-scroll) --}}
