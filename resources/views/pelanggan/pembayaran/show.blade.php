@@ -265,7 +265,7 @@
 
                 <form method="POST" action="{{ route('pembayaran.cek', $pesanan) }}">
                     @csrf
-                    <button type="submit" class="btn btn-lg btn-primary w-full px-4 text-[14.5px] whitespace-nowrap shadow-btn sm:px-6 sm:text-base">Saya Sudah Bayar / Cek Status <i class="bi bi-arrow-right"></i></button>
+                    <button type="submit" class="btn btn-lg btn-primary w-full px-4 text-[14.5px] whitespace-nowrap shadow-btn sm:px-6 sm:text-base">Saya sudah bayar <i class="bi bi-arrow-right"></i></button>
                 </form>
             </aside>
 
