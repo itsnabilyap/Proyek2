@@ -50,11 +50,11 @@
     {{-- HP: dua tombol sejajar sama lebar. Tablet ke atas: tombol pil seperti biasa --}}
     <fieldset class="mb-6 grid grid-cols-2 gap-2.5 sm:flex sm:flex-wrap">
         <legend class="sr-only">Metode pengiriman</legend>
-        @foreach (['pickup' => ['bi-shop', 'Ambil di Toko', ' (Pick Up)'], 'kurir' => ['bi-truck', 'Kurir Pengiriman', '']] as $nilai => [$ikon, $teks, $tambahan])
+        @foreach (['pickup' => ['Ambil di Toko', ' (Pick Up)'], 'kurir' => ['Kurir Pengiriman', '']] as $nilai => [$teks, $tambahan])
             <label>
                 <input type="radio" name="metode_pengiriman" value="{{ $nilai }}" @checked($metode === $nilai) class="peer sr-only">
                 <span class="flex min-h-11.5 w-full items-center justify-center gap-2 rounded-full border border-line bg-white px-3 text-[13px] font-semibold whitespace-nowrap transition-colors sm:inline-flex sm:w-auto sm:px-5.5 sm:text-sm hover:border-maroon peer-checked:border-maroon peer-checked:bg-maroon peer-checked:text-white peer-focus-visible:ring-4 peer-focus-visible:ring-maroon/20">
-                    <i class="bi {{ $ikon }}"></i> {{ $teks }}@if ($tambahan)<span class="hidden sm:inline">{{ $tambahan }}</span>@endif
+                    {{ $teks }}@if ($tambahan)<span class="hidden sm:inline">{{ $tambahan }}</span>@endif
                 </span>
             </label>
         @endforeach
@@ -247,7 +247,6 @@
             <button type="submit" class="btn btn-lg btn-primary shadow-btn">
                 <span data-kurir>Bayar sekarang</span>
                 <span data-pickup>Konfirmasi &amp; Bayar, Ambil di Toko</span>
-                <i class="bi bi-arrow-right"></i>
             </button>
         </aside>
     </div>
