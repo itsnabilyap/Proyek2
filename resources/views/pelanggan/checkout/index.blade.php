@@ -245,8 +245,7 @@
             </p>
 
             <button type="submit" class="btn btn-lg btn-primary shadow-btn">
-                <span data-kurir>Bayar sekarang</span>
-                <span data-pickup>Konfirmasi &amp; Bayar, Ambil di Toko</span>
+                <span>Bayar sekarang</span>
             </button>
         </aside>
     </div>
