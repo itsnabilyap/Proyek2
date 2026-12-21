@@ -96,7 +96,7 @@
             <label class="isian">
                 <span>No. WhatsApp admin</span>
                 <input type="text" name="wa_admin" value="{{ old('wa_admin', $toko['wa_admin'] ?? '') }}" placeholder="0812-3456-7890" class="input">
-                <small class="text-xs text-muted">Nomor yang menerima notifikasi pesanan baru dan pembayaran masuk. Kosongkan jika tidak ingin notifikasi.</small>
+                <small class="text-xs text-muted">Nomor yang menerima notifikasi pesanan baru dan pembayaran masuk. Kalau dikosongkan, notifikasi dikirim ke No. telepon toko.</small>
                 @error('wa_admin') <small class="{{ $salah }}" data-error>{{ $message }}</small> @enderror
             </label>
 

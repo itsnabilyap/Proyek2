@@ -92,12 +92,21 @@ class Pengaturan extends Model
         return '+62 ' . implode('-', $potong);
     }
 
-    /** Nomor WhatsApp admin untuk notifikasi pesanan baru (kosong = tidak dikirim). */
+    /**
+     * Nomor WhatsApp admin untuk notifikasi pesanan baru.
+     * Kalau "No. WhatsApp admin" dikosongkan, notifikasi dikirim ke No. telepon toko.
+     */
     public static function waAdmin(): ?string
     {
         $nomor = trim((string) self::ambil('wa_admin'));
 
-        return $nomor !== '' ? $nomor : null;
+        if ($nomor !== '') {
+            return $nomor;
+        }
+
+        $telepon = trim((string) self::ambil('telepon'));
+
+        return $telepon !== '' ? $telepon : null;
     }
 
     /** Link chat WhatsApp toko, opsional dengan pesan awal. */
