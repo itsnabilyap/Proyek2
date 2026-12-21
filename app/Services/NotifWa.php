@@ -66,7 +66,7 @@ class NotifWa
             'siap_diambil' => "Buket pesanan *{$p->kode_pesanan}* sudah *siap diambil* 🎉\n"
                             . "Jadwal ambil: {$this->jadwal($p)}."
                             . (($alamat = Pengaturan::ambil('alamat')) ? "\nAlamat: {$alamat}" : ''),
-            'siap_dikirim' => "Buket pesanan *{$p->kode_pesanan}* sudah selesai dirangkai dan *siap dikirim* ke {$p->nama_penerima}.",
+            'siap_dikirim' => "Buket pesanan *{$p->kode_pesanan}* sudah selesai dirangkai dan *siap dikirim* ke alamat yang dituju:\n{$p->alamat}",
             'dikirim'      => "Pesanan *{$p->kode_pesanan}* sedang *dalam perjalanan* 🛵\nKurir menuju: {$p->alamat}",
             'selesai'      => "Pesanan *{$p->kode_pesanan}* sudah *selesai*. Terima kasih sudah memesan di {$this->toko()} 🌷\n"
                             . 'Kami senang sekali kalau kamu mau memberi ulasan: ' . route('pesanan.index', ['status' => 'selesai']),
