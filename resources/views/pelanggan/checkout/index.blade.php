@@ -196,7 +196,7 @@
                         @endif
                         <div class="flex flex-col gap-0.5">
                             <strong class="text-[15px]">{{ $produk->nama_produk }}</strong>
-                            @if ($produk->trashed())
+                            @if ($produk instanceof \App\Models\Produk && $produk->trashed())
                                 <small class="text-xs font-semibold text-danger">Sudah tidak dijual — hapus dari keranjang.</small>
                             @endif
                             <small class="text-xs text-muted">Ukuran {{ $item->nama_ukuran ?? $item->ukuran->nama_ukuran }}{{ $item->varian ? ' · ' . $item->varian : '' }}{{ $item->warna ? ' · ' . $item->warna : '' }} · {{ $item->jumlah }} buket</small>
